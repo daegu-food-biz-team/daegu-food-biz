@@ -1360,6 +1360,276 @@ def _draft_report_html(d) -> str:
     )
 
 
+def _visual_report_pdf(*, unit: str, generated: str, d) -> bytes:
+    """Build a print-ready, Korean-font PDF with the same content hierarchy and
+    card/column design as the native Gemini report page.
+
+    Uses only ReportLab, already required by the deployed project. Unlike the
+    previous text-only PDF, each section is rendered from the same normalized
+    report data as _ai_report_html; no additional Gemini call is made.
+    """
+    from io import BytesIO
+    from xml.sax.saxutils import escape as xml_escape
+    from reportlab.lib import colors as C
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_LEFT
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, KeepTogether
+    from report_pdf import _fonts
+
+    normal, bold = _fonts()  # the same installed Korean fonts as the original PDF
+    raw = _ai_report_payload(generated)
+    if raw is None:
+        raise ValueError('정상적인 Gemini 보고서 내용이 없어 PDF를 생성하지 못했습니다.')
+
+    # A4 margins and card spacing are scaled to retain the web report's design.
+    width, height = A4
+    left = right = 38
+    usable = width - left - right
+    gutter = 10
+    primary = C.HexColor('#B95B1D')
+    ink = C.HexColor('#202630')
+    body_color = C.HexColor('#384251')
+    muted = C.HexColor('#697480')
+    border = C.HexColor('#E1E4E8')
+    warm = C.HexColor('#FBF8F5')
+    pale = C.HexColor('#FAFAFA')
+    pale_orange = C.HexColor('#FFF6EC')
+
+    def esc(value):
+        s=str(value if value is not None else '')
+        return xml_escape(s.replace('−','-').replace('–','-').replace('—','-'))
+
+    def st(name,size=9,leading=None,heavy=False,color=None,after=0,before=0):
+        return ParagraphStyle(
+            'V-'+name,fontName=bold if heavy else normal,fontSize=size,
+            leading=leading or size*1.57,textColor=color or body_color,
+            wordWrap='CJK',alignment=TA_LEFT,spaceAfter=after,spaceBefore=before,
+            allowWidows=0,allowOrphans=0,
+        )
+
+    ss={
+        'kicker':st('kicker',9.0,12,True,muted,after=8),
+        'title':st('title',22,30,True,ink,after=5),
+        'meta':st('meta',8.3,13,False,muted),
+        'status':st('status',8.5,13,True,primary),
+        'heading':st('heading',11.2,17,True,ink),
+        'number':st('number',9.2,16,True,primary),
+        'body':st('body',9.15,15.2,False,body_color),
+        'list':st('list',9.0,15.3,False,body_color),
+        'small':st('small',8.0,12.4,False,muted),
+        'smBold':st('smBold',8.2,13,True,ink),
+        'metric':st('metric',16,21,True,ink),
+        'metriclabel':st('metriclabel',8.0,12,True,muted),
+        'metricnote':st('metricnote',7.2,10.3,False,muted),
+        'summarytag':st('summarytag',9.2,13,True,primary),
+        'summary':st('summary',11.7,19.4,True,ink),
+        'summarysub':st('summarysub',9,15,False,muted),
+        'policytitle':st('policytitle',9.8,14,True,primary),
+        'policybody':st('policybody',8.2,12.8,False,body_color),
+        'policymeta':st('policymeta',7.5,11.5,False,muted),
+        'policystatus':st('policystatus',7.3,11.2,True,C.HexColor('#8F5928')),
+        'onindex':st('onindex',8.7,13,True,primary),
+        'onbody':st('onbody',8.4,13,False,body_color),
+        'onmark':st('onmark',8.4,13,True,primary),
+        'refreshname':st('refreshname',9.0,13.5,True,ink),
+        'refreshbase':st('refreshbase',8.1,12,True,primary),
+    }
+
+    def P(value,style='body'):
+        return Paragraph(esc(value).replace('\n','<br/>'),ss[style])
+
+    def card(contents,*,col_width,bg=C.white,border_color=border,accent=False,pad=12,space=0):
+        # One-cell tables are PDF-native equivalents of web cards.
+        if not isinstance(contents,list):
+            contents=[contents]
+        t=Table([[contents]],colWidths=[col_width],hAlign='LEFT')
+        commands=[('BACKGROUND',(0,0),(-1,-1),bg),('BOX',(0,0),(-1,-1),.65,border_color),
+                  ('LEFTPADDING',(0,0),(-1,-1),pad),('RIGHTPADDING',(0,0),(-1,-1),pad),
+                  ('TOPPADDING',(0,0),(-1,-1),pad),('BOTTOMPADDING',(0,0),(-1,-1),pad),
+                  ('VALIGN',(0,0),(-1,-1),'TOP')]
+        if accent: commands.append(('LINEBEFORE',(0,0),(0,-1),3.1,primary))
+        t.setStyle(TableStyle(commands))
+        if space: t.spaceAfter=space
+        return t
+
+    def card_grid(entries,ncols,renderer, *, gap=10):
+        """Rows can split between pages; each card keeps its contents together."""
+        if not entries: return []
+        size=(usable - gap*(ncols-1))/ncols
+        rows=[]
+        for start in range(0,len(entries),ncols):
+            pack=entries[start:start+ncols]
+            row=[]
+            for i in range(ncols):
+                if i<len(pack): row.append(renderer(pack[i],size))
+                else: row.append('')
+            rows.append(row)
+        # First cell has no left gap; all subsequent cells reserve a gap.
+        colw=[size]+[size+gap]*(ncols-1)
+        table=Table(rows,colWidths=colw,hAlign='LEFT',splitByRow=1)
+        table.setStyle(TableStyle([
+            ('VALIGN',(0,0),(-1,-1),'TOP'),
+            ('LEFTPADDING',(0,0),(-1,-1),0),
+            ('RIGHTPADDING',(0,0),(-1,-1),0),
+            ('TOPPADDING',(0,0),(-1,-1),0),
+            ('BOTTOMPADDING',(0,0),(-1,-1),gap),
+            ('LEFTPADDING',(1,0),(-1,-1),gap),
+        ]))
+        # The first column has size+gap/2, so its inner table width is safe.
+        return [table]
+
+    story=[]
+    def sep(above=13,below=13):
+        story.append(Spacer(1,above))
+        story.append(HRFlowable(width='100%',thickness=.7,color=border))
+        story.append(Spacer(1,below))
+
+    def section(number,title):
+        sep(15,15)
+        head=Table([[P(number,'number'),P(title,'heading')]],colWidths=[30,usable-30],hAlign='LEFT')
+        head.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),
+                                  ('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0),
+                                  ('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),0)]))
+        head.spaceAfter=14
+        # Don't strand a section heading alone at the foot of a PDF page.
+        head.keepWithNext=1
+        story.append(head)
+
+    def add_bullets(items):
+        for item in items:
+            if not str(item).strip(): continue
+            t=Table([[P('•','onmark'),P(item,'list')]],colWidths=[17,usable-17],hAlign='LEFT')
+            t.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),
+                ('LEFTPADDING',(0,0),(-1,-1),0),('RIGHTPADDING',(0,0),(-1,-1),0),
+                ('TOPPADDING',(0,0),(-1,-1),0),('BOTTOMPADDING',(0,0),(-1,-1),5)]))
+            story.append(t)
+
+    diag=d.get('diagnosis') or {}
+    typ=str(diag.get('bottleneck') or '')
+    conf=str(diag.get('confidence') or '')
+    is_survival=(typ=='생존 병목')
+    status_note=('들어오는 힘보다 버티는 힘이 약함' if is_survival else
+                 '기존 점포 생존에 비해 신규 진입이 적음')
+    accuracy=diag.get('past_accuracy')
+    try: accuracy_text=f'과거 같은 확신도 구간 적중률 {float(accuracy):.0%}'
+    except (TypeError,ValueError): accuracy_text='과거 같은 확신도 구간의 모델 결과'
+    agrees=bool(diag.get('rule_agree'))
+    compare='일치' if agrees else '추가 확인 필요'
+    compare_note=('단순 지표 판정과 같은 방향' if agrees else '단순 지표와 달라 현장 확인 필요')
+
+    story.extend([P('DAEGU FOOD BIZ  ·  동별 진단 리포트','kicker'),
+                  P(unit,'title'),
+                  P('분석 기준 2025년 말  |  대구 정체 동 65곳과 비교한 상대적 병목 진단','meta'),
+                  Spacer(1,12)])
+    def overview_card(entry,w):
+        label,value,note,highlight=entry
+        contents=[P(label,'metriclabel'),Spacer(1,7),P(value,'smBold'),Spacer(1,5),P(note,'metricnote')]
+        return card(contents,col_width=w,bg=(pale_orange if highlight else pale),pad=11)
+    overview=[('진단',typ,status_note,True),('모델 확신도',conf,accuracy_text,False),
+              ('단순 지표와 비교',compare,compare_note,False)]
+    story.extend(card_grid(overview,3,overview_card,gap=gutter))
+    story.append(Spacer(1,12))
+    story.append(P('Gemini AI 진단 보고서','heading'))
+    story.append(Spacer(1,9))
+
+    summary=[P('핵심 요약','summarytag'),Spacer(1,8),P(raw.get('summary'),'summary')]
+    if raw.get('interpretation'):
+        summary.extend([Spacer(1,9),P(raw['interpretation'],'summarysub')])
+    story.append(card(summary,col_width=usable,bg=warm,accent=True,pad=16))
+
+    section('01','근거 숫자')
+    def metric_card(entry,w):
+        title,value,note=entry
+        return card([P(title,'metriclabel'),Spacer(1,8),P(value,'metric'),Spacer(1,8),P(note,'metricnote')],
+                    col_width=w,bg=pale,pad=12)
+    story.extend(card_grid(_report_metric_cells(d),3,metric_card,gap=gutter))
+
+    section('02','진단에 작용한 요인')
+    add_bullets(raw.get('factors') or [])
+
+    section('03','먼저 검토할 지원 방향')
+    add_bullets(_support_directions_for_report(raw,d))
+
+    section('연계','분석 결과와 연결한 정책·지원사업 참고 정보')
+    story.append(P('종료된 사업은 지난 공고 사례입니다. 신청 전 최신 공고를 확인해 주세요.','small'))
+    story.append(Spacer(1,9))
+    policies=_policy_candidates(d)
+    if policies:
+        def policy_card(p,w):
+            status=('운영 사례 · 지난 공고' if p.get('archived') else
+                    ('서비스·상담 안내' if p.get('status') in ('서비스 안내','상담 안내','입점 상담') else '접수 여부 확인'))
+            url=str(p.get('url') or '')
+            title=esc(p.get('name') or '')
+            if url.startswith(('https://','http://')):
+                title=f'<link href="{xml_escape(url, {chr(34): "&quot;"})}" color="#A64B26">{title}</link>'
+            contents=[Paragraph(title,ss['policytitle']),Spacer(1,4),P(status,'policystatus'),
+                      Spacer(1,7),P(f'{p.get("group","")}  ·  {p.get("rule","")}','policymeta'),
+                      Spacer(1,8),P(_policy_rule_reason(p),'policybody'),Spacer(1,7),
+                      P('대상(공고 기준): '+str(p.get('eligible','')),'policymeta'),
+                      P('확인 상태: '+str(p.get('status','')),'policymeta'),
+                      P('확인 사항: '+str(p.get('note','')),'policymeta'),
+                      Spacer(1,5),P(str(p.get('agency') or ''),'policymeta')]
+            if url.startswith(('https://','http://')):
+                contents.append(Paragraph(f'<link href="{xml_escape(url, {chr(34): "&quot;"})}" color="#A64B26"><u>공식 안내·근거 열기</u></link>', ss['policymeta']))
+            return card(contents,col_width=w,pad=11)
+        story.extend(card_grid(policies,2,policy_card,gap=gutter))
+    else:
+        story.append(P('현재 분석 자료와 규칙에 연결되는 정책 후보가 없습니다.'))
+
+    section('04','현장에서 확인할 사항')
+    onsite=_onsite_checks_for_report(raw.get('onsite_checks') or [],d)
+    def onsite_card(item,w):
+        idx,record=item
+        intro, parts=_onsite_check_segments(record)
+        contents=[P(f'현장 확인 {idx:02d}','onindex'),Spacer(1,10)]
+        if intro: contents.extend([P(intro,'onbody'),Spacer(1,6)])
+        for mark,line in parts:
+            contents.extend([P('('+mark+')','onmark'),P(line,'onbody'),Spacer(1,6)])
+        return card(contents,col_width=w,bg=C.HexColor('#FCFCFC'),pad=11)
+    story.extend(card_grid(list(enumerate(onsite,1)),3,onsite_card,gap=gutter))
+
+    if raw.get('decision_paths'):
+        section('05','현장 결과에 따른 다음 판단')
+        for n,path in enumerate(raw['decision_paths'],1):
+            story.append(card([P(f'조건 {n}','onindex'),Spacer(1,4),P(path,'body')],
+                              col_width=usable,bg=C.HexColor('#FBFBFA'),pad=11,space=9))
+
+    section('07' if raw.get('decision_paths') else '06','다음 데이터 갱신 시 확인할 지표')
+    story.append(P('2025년 말 기준 과거 지표이며, 동일한 데이터 기준으로 비교합니다. 예측이나 성과 목표가 아닙니다.','small'))
+    story.append(Spacer(1,10))
+    def refresh_card(row,w):
+        name,baseline,check=row
+        return card([P(name,'refreshname'),Spacer(1,5),P('현재 기준 · '+str(baseline),'refreshbase'),
+                     Spacer(1,6),P(check,'onbody')],col_width=w,bg=C.HexColor('#FFFEFC'),pad=12)
+    story.extend(card_grid(_next_refresh_indicators(d),2,refresh_card,gap=gutter))
+
+    section('08' if raw.get('decision_paths') else '07','분석의 한계')
+    story.append(card([P(raw.get('limitations'),'body')],col_width=usable,bg=C.HexColor('#F8F9FA'),pad=13))
+
+    if typ=='진입 병목':
+        story.append(Spacer(1,12))
+        story.append(card([P('필수 현장 조사','onindex'),Spacer(1,5),P(_field_survey('진입 병목'),'body')],
+                          col_width=usable,bg=pale_orange,pad=11))
+
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(border)
+        canvas.line(left,35,width-right,35)
+        canvas.setFont(normal,8)
+        canvas.setFillColor(muted)
+        canvas.drawString(left,23,'DAEGU FOOD BIZ  ·  동별 AI 진단 보고서')
+        canvas.drawRightString(width-right,23,str(doc.page))
+        canvas.restoreState()
+
+    mem=BytesIO()
+    pdf=SimpleDocTemplate(mem,pagesize=A4,leftMargin=left,rightMargin=right,
+        topMargin=42,bottomMargin=49,title=f'{unit} Gemini AI 진단 보고서',author='DAEGU FOOD BIZ')
+    pdf.build(story,onFirstPage=footer,onLaterPages=footer)
+    return mem.getvalue()
+
+
 def show_report_page(unit: str):
     d=_input_for_report(unit)
     if d is None:
@@ -1609,17 +1879,11 @@ def show_report_page(unit: str):
 
     st.markdown('---')
     # PDF 다운로드 is the report page's sole action button.
-    text_to_save=_ai_report_pdf_text(generated,d)
-    if d['diagnosis']['bottleneck']=='진입 병목':
-        text_to_save+='\n\n필수 현장 조사: '+_field_survey('진입 병목')
     try:
-        pdf_data=make_report_pdf(
-            unit=unit, report_text=text_to_save, mode=report_kind,
-            bottleneck=str(d['diagnosis']['bottleneck']),
-            confidence=str(d['diagnosis']['confidence']),
-            as_of=str(d['as_of']),
-            survey_note=_field_survey(str(d['diagnosis']['bottleneck'])),
-        )
+        # Use the very same structured AI report data as the web cards.
+        # The older plain-text PDF exporter is kept for backward compatibility
+        # but is no longer used by this AI report download button.
+        pdf_data=_visual_report_pdf(unit=unit,generated=generated,d=d)
         st.download_button('PDF 다운로드', data=pdf_data,
             file_name=f'daegu_food_biz_{unit.replace(" ", "_")}_report.pdf',
             mime='application/pdf', use_container_width=True,
