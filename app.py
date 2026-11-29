@@ -253,6 +253,196 @@ def _free_confirmed():
         value = os.environ.get('GEMINI_FREE_TIER_CONFIRMED', '')
     return str(value).lower() in ('true', '1', 'yes')
 
+# Policies transcribed from the team's 2026-11-28 policy-recommendation document.
+# This is a reference catalog, NOT an independently verified active-grant database.
+# All source links are taken from clickable references embedded in that document.
+_POLICY_CATALOG = json.loads('[{"id": "E01", "area": "전국", "status": "서비스 안내", "name": "소상공인 지식배움터", "eligible": "예비창업자·소상공인", "rules": "R1 담당자 / R2 예비창업자 / R5 담당자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "원가·마케팅 등 해당 과정을 안내한다. 개별 과정의 수강 일정은 별도이다.", "agency": "소상공인시장진흥공단", "url": "https://edu.sbiz.or.kr/edu/main/main.do"}, {"id": "E02", "area": "대구", "status": "회차 확인", "name": "유망 예비창업자 창업교육", "eligible": "예비·창업 6개월 미만", "rules": "R1 담당자 / R2 예비창업자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "재단 교육 일정을 안내한다. 수료가 보증 승인을 뜻하지 않는다.", "agency": "대구신용보증재단 기업성장지원센터", "url": "https://www.dgsinbo.or.kr/page/10138/10124.tc"}, {"id": "E03", "area": "전국", "status": "종료 09.17", "name": "모두의 창업 프로젝트 로컬트랙 2차", "eligible": "예비·업력 7년 이내 창업자", "rules": "R1 담당자 / R5 담당자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "사업화·교육 사례이다. 1차와 2차 자격이 다르다.", "agency": "중소벤처기업부", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000125611"}, {"id": "E04", "area": "대구 서구", "status": "종료 06.11", "name": "성장 창업사업화 지원", "eligible": "예비·3년 이내 초기기업", "rules": "R1 담당자 / R5 담당자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "사업화·멘토링 사례이다. 별도 성장플러스 사업과 구분한다.", "agency": "달구벌여성인력개발센터 살맛나는 서구팀", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000122213"}, {"id": "E05", "area": "달서구 운영", "status": "종료 06.05", "name": "공유 플랫폼 맞춤형 창업 인큐베이팅", "eligible": "외식업 창업 희망자", "rules": "R1 담당자 / R2 예비창업자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "달서구 거주 39세 이하는 우선 대상이다. 거주지를 필수로 처리하지 않는다.", "agency": "달서구·계명문화대학교 산학협력단", "url": "https://food.kmcu.ac.kr/kr/index.php?idx=302688&mode=view&pCode=notice"}, {"id": "E06", "area": "중구 서문·북구 칠성 야시장", "status": "종료 06.17", "name": "서문·칠성 야시장 매대운영자 추가 모집", "eligible": "지정 매대 신청자", "rules": "P1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "선택 지역의 창업공간 운영 사례이다. 호실과 공간 용도를 공고에서 확인한다.", "note": "매대 판매 사례이다. 시장 운영기간과 모집기간을 구분한다.", "agency": "대구전통시장진흥재단", "url": "https://dtmsa.or.kr/announcement/929"}, {"id": "E07", "area": "전국", "status": "상담 안내", "name": "미소금융 창업자금 중 임차보증금", "eligible": "저소득·저신용 등 요건 충족 예비창업자", "rules": "L1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "선택 지역·업종의 창업 준비 과정에서 검토할 수 있는 지원정보이다.", "note": "소득·신용·자기자금·잔금 지급 시점은 이용자 확인이 필요하다.", "agency": "서민금융진흥원·미소금융 지점", "url": "https://mmc.kinfa.or.kr/view/pdt/KFA_PDT_04010000"}, {"id": "E08", "area": "대구 남구", "status": "종료 11.12", "name": "남구다운 청년 창업 지원사업", "eligible": "남구 본사 예정 청년 개인·팀", "rules": "R1 담당자 / R5 담당자 중 해당 화면의 조건 충족", "reason": "신규 진입 활력이 상대적으로 약해 창업 준비를 돕는 지원을 검토한다.", "note": "시제품·임차료 등 사업화 사례이다. 모든 외식업을 적격 처리하지 않는다.", "agency": "대구경북고용복지연구원", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127126"}, {"id": "E09", "area": "중구 서문시장 동산상가 4층", "status": "종료 06.30", "name": "서문시장 동산상가 옥상 간편식 셀러", "eligible": "예비창업자·소상공인", "rules": "P1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "선택 지역의 창업공간 운영 사례이다. 호실과 공간 용도를 공고에서 확인한다.", "note": "사용료 없는 지정 매대의 운영 사례이다. 상설 빈 점포나 현재 공실로 표시하지 않는다.", "agency": "동산상가 번영회", "url": "https://www.dtmsa.or.kr/announcement/928?page=1"}, {"id": "E10", "area": "전국", "status": "공고 대기", "name": "여성가장창업자금", "eligible": "소득·부양가족 요건 충족 여성가장", "rules": "L1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "선택 지역·업종의 창업 준비 과정에서 검토할 수 있는 지원정보이다.", "note": "여성가장·부양가족·소득·업종 제한을 확인한다. 금액은 최신 공고 확인 전 표시를 보류한다.", "agency": "한국여성경제인협회 사업장 예정지 관할 지회", "url": "https://busan.wbiz.or.kr/biz/funds.do"}, {"id": "E11", "area": "대구 북성로 연계", "status": "공고 기간 내 ~11.30 16:00", "name": "로컬창업타운 대구 입주기업 1차 모집", "eligible": "로컬분야 예비창업자·창업기업·지역 소상공인", "rules": "L1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "지역 기반 브랜드를 기획할 사무공간·멘토링 정보를 제시한다.", "note": "로컬 아이템·업력 등은 공고 요건이다. 사무공간 수요에 한정하며 조리 공간 추천에서는 제외한다.", "agency": "대구창조경제혁신센터 로컬창업팀", "url": "https://startup.daegu.go.kr/index.do?menu_id=00002552&menu_link=%2Ffront%2Fproject%2FprojectFrontDetail.do%3Fproject_id%3DPROJECT_00005101"}, {"id": "E12", "area": "달성군 지정 시장·호실", "status": "종료 10.23", "name": "화원시장·현풍백년도깨비시장 청년몰 점포 모집", "eligible": "시장 입점 희망자", "rules": "P1 담당자·예비창업자 중 해당 화면의 조건 충족", "reason": "달성군의 지정 시장 점포 모집 사례이다. 군 지역에서는 병목 분석과 연결하지 않는다.", "note": "지역 정책 사례로만 제공한다. 군 지역의 병목 진단과 연결하지 않는다. 달성군 공식 블로그의 재게시본을 확인한 항목이다.", "agency": "달성군 민생경제과 지역민생팀", "url": "https://www.welfarehello.com/community/hometownNews/%ED%99%94%EC%9B%90%EC%8B%9C%EC%9E%A5%ED%98%84%ED%92%8D%EB%B0%B1%EB%85%84%EB%8F%84%EA%B9%A8%EB%B9%84%EC%8B%9C%EC%9E%A5-%EC%B2%AD%EB%85%84%EB%AA%B0-%EC%A0%90%ED%8F%AC-%EB%AA%A8%EC%A7%91--b081b720-31d5-4426-aa9a-0748e44b6a08"}, {"id": "E13", "area": "전국", "status": "개별 공고 확인", "name": "혁신 소상공인 창업지원(통합계획)", "eligible": "혁신 아이디어 기반 창업 희망자", "rules": "H1 담당자 중 해당 화면의 조건 충족", "reason": "세부 모집공고 또는 적용 조건을 확인할 참고 사업이다.", "note": "통합계획을 개별 모집으로 표시하지 않는다. 로컬트랙과 공고번호·회차를 대조한다.", "agency": "중소벤처기업부·소상공인시장진흥공단", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117016"}, {"id": "S01", "area": "전국", "status": "종료 02.27", "name": "희망리턴패키지 재기사업화(경영개선)", "eligible": "경영위기 요건 충족 소상공인", "rules": "R3 담당자 중 해당 화면의 조건 충족", "reason": "영업 지속의 상대적 취약성을 고려해 지역 점포의 경영개선 지원을 검토한다.", "note": "개별 점포의 매출 감소 등 위기 요건을 확인한다.", "agency": "중소벤처기업부·소상공인시장진흥공단", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117907"}, {"id": "S02", "area": "전국", "status": "잔여 예산 확인", "name": "소상공인 고용보험료 지원", "eligible": "자영업자 고용보험 가입 소상공인", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "대표자의 자영업자 고용보험 가입·납부 여부를 확인한다.", "agency": "중소벤처기업부·소상공인시장진흥공단", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117022"}, {"id": "S03", "area": "대구", "status": "잔여 예산 확인", "name": "대구 중소기업경영안정자금(3차 변경)", "eligible": "세부 자금 요건 충족 사업자", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "세부 자금·대출·보증·상환·중복지원 요건을 확인한다.", "agency": "대구시 경제정책과·대구신용보증재단", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127748"}, {"id": "S04", "area": "대구·동구 제외", "status": "잔여 정원 확인", "name": "QR 다국어 메뉴판 제작", "eligible": "공고 지정 식음료 사업체", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "동구를 제외한다. 외국인 방문·언어 불편은 시안에서 확인되지 않는다.", "agency": "대구문화예술진흥원 관광진흥팀", "url": "https://dgfca.or.kr/article/NOTICE/detail/19532"}, {"id": "S05", "area": "대구 적격 골목상권", "status": "검토 회차 종료 02.25", "name": "골목경제권 조성사업(공동체 사업)", "eligible": "상권 공동체·구군 등 세부사업별 주체", "rules": "R4 담당자 중 해당 화면의 조건 충족", "reason": "지역 차원의 점포 감소를 고려해 상인 공동 대응 사업을 검토한다.", "note": "상인 조직과 구역·신청 주체 요건은 별도 확인한다.", "agency": "대구시·대구전통시장진흥재단 특성화사업팀", "url": "https://www.dtmsa.or.kr/bid/871?page=1"}, {"id": "S06", "area": "대구 서구", "status": "종료 02.20", "name": "서구 외식업소 시설개선", "eligible": "영업신고·변경·승계 후 6개월 경과 적격 음식점·제과점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "영업 중 점포의 시설개선 사례이다. 달서구의 3년 기준을 적용하지 않는다.", "agency": "대구 서구청", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000118071"}, {"id": "S07", "area": "중구 동성로2가 187-1 일원 지정구역", "status": "구역 사업 안내", "name": "동성로 상권활성화", "eligible": "상권 담당자·운영기관", "rules": "H1 담당자 중 해당 화면의 조건 충족", "reason": "세부 모집공고 또는 적용 조건을 확인할 참고 사업이다.", "note": "구역 단위 사업 안내이다. 개별 신청용 카드는 세부 모집공고를 확보한 경우에만 만든다.", "agency": "대구전통시장진흥재단 동성로상권팀", "url": "https://daegumarket.fsweb.co.kr/0o146"}, {"id": "S08", "area": "대구", "status": "잔여 한도 확인", "name": "대구형 창업·성장 플러스 특별보증 중 창업·첫걸음", "eligible": "첫걸음 기업 또는 업력 3년 미만 기업 등", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "개업한 기업의 운전자금 보증이다. 예비창업자 기본 후보에서 제외한다.", "agency": "대구신용보증재단", "url": "https://www.kbiz.or.kr/download.do?fleDwnDs=bbsAttachFile&orgalFle=eb8c80eab5aceab2bdebb681eca491ec868cebb2a4ecb298eab8b0ec9785ecb2ad5feca491ec868ceab8b0ec97855feca285ed95a9eca095ebb3b4eca7805febb984ebb994ebb0a55f32303236eb85842033ec9b94ed98b82e706466&saveFle=177258770803456891.pdf&seq=90206"}, {"id": "S09", "area": "전국", "status": "잔여 예산 확인", "name": "소상공인 경영안정 바우처", "eligible": "2025년 매출 0원 초과 1억 400만 원 미만 등 요건 충족 영업 점포", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "2025년 매출·영업 여부·지정 사용처를 확인한다.", "agency": "소상공인시장진흥공단", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000117908"}, {"id": "S10", "area": "대구", "status": "입점 상담", "name": "대구로 가맹점 입점", "eligible": "배달 가능한 음식점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "배달 수요·최신 수수료·점포 수익성은 별도 확인한다.", "agency": "대구로 가맹점 창구", "url": "https://daeguro.co.kr/enter/info/"}, {"id": "S11", "area": "대구 북구", "status": "잔여 정원 확인", "name": "먹거리골목 외식업소 디지털 주문시스템 설치(재공고)", "eligible": "테이블 4개 이상 일반·휴게음식점·제과점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "테이블 4개 이상·포스 연동·잔여 정원을 확인한다. 좌석 수로 대체하지 않는다.", "agency": "북구보건소 위생과 식품위생팀", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000123513"}, {"id": "S12", "area": "대구 남구 안내 기준", "status": "현행 접수 확인", "name": "식품진흥기금 시설개선 융자(남구 안내)", "eligible": "조리장 등 개선을 계획하는 적격 식품접객업소", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "2025년 안내이다. 현행 조건과 상환 여력을 확인한다.", "agency": "남구청 위생과", "url": "https://nam.daegu.kr/index.do?menu_id=00000774"}, {"id": "S13", "area": "대구 전통시장 내", "status": "종료 05.26", "name": "전통시장 비대면 판로 지원(연장)", "eligible": "온라인 스토어로 이미 상품을 판매하는 시장 상인", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "시장 구역 안에서 온라인 스토어 판매 중인지 확인한다.", "agency": "대구전통시장진흥재단 상권육성팀", "url": "https://www.dtmsa.or.kr/bid/908"}, {"id": "S14", "area": "전국", "status": "종료 09.30", "name": "식품안심업소 기술지원", "eligible": "지정평가 준비 점포 중 공고의 대상 유형 충족자", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "현장 교육·관리일지 지원 사례이다. 생존 병목을 위생 문제로 해석하지 않는다.", "agency": "식품의약품안전처·한국식품안전관리인증원", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000120010"}, {"id": "S15", "area": "대구", "status": "종료 04.17", "name": "대구 외식업소 밀키트 개발 컨설팅", "eligible": "1년 이상 영업한 적격 일반·휴게음식점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "공식 원문 확보 전 담당자 참고에 한정한다.", "agency": "대구광역시(세부 부서 미확인)", "url": "https://www.yna.co.kr/view/AKR20260331160100053"}, {"id": "S16", "area": "대구 수성구", "status": "잔여 예산 확인", "name": "수성구 소상공인 정책자금 이차보전", "eligible": "소진공 대리대출 중 대구신보 보증서 대출 이용자", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "소진공 대리대출 중 대구신보 보증서 대출 여부를 확인한다.", "agency": "수성구·소상공인시장진흥공단 대구남부센터", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000126186"}, {"id": "S17", "area": "대구 달서구", "status": "종료 03.06", "name": "달서구 외식업소 시설환경개선", "eligible": "신고·변경·승계 후 3년 이상 적격 음식점·제과점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "신고·변경·승계 후 3년 이상과 선정 전 착공 여부를 확인한다.", "agency": "달서구청 위생과", "url": "https://food.dalseo.daegu.kr/sub/board.asp?board_id=1&idx=155&mode=cont&snm=33"}, {"id": "S18", "area": "대구 달서구", "status": "종료 03.31", "name": "달서맛나 음식점 신규 지정", "eligible": "3년 이상 영업 등 요건을 충족하는 음식점", "rules": "L2 담당자 중 해당 화면의 조건 충족", "reason": "선택 지역의 기존 영업점이 검토할 수 있는 지원정보이다.", "note": "지정·홍보·컨설팅 사례이다. 프랜차이즈는 달서구 본점 예외 등이 있다.", "agency": "달서구청 위생과 음식문화팀", "url": "https://food.dalseo.daegu.kr/sub/board.asp?board_id=1&idx=156&mode=cont&snm=33"}, {"id": "S19", "area": "대구 동구", "status": "종료 09.21", "name": "동구 청년 창업기업 사무실 임차료 지원(추가모집 연장)", "eligible": "거주·사업장·연령·업력 등 충족 청년 기업", "rules": "H1 담당자 중 해당 화면의 조건 충족", "reason": "세부 모집공고 또는 적용 조건을 확인할 참고 사업이다.", "note": "음식점 영업장 임차료에 적용되는지 확인 전 일반 추천에서 제외한다.", "agency": "동구청 일자리경제과·동구청년센터", "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000126400"}]')
+_POLICY_BY_ID = {p['id']: p for p in _POLICY_CATALOG}
+_POLICY_REVIEW_DATE = '2026.11.28'
+
+
+def _matched_policy_rules(d):
+    """R1/R3/R4/R5 only when the model's actual screen evidence supports them."""
+    factors=list(d.get('top_factors') or [])
+    bottleneck=d['diagnosis'].get('bottleneck')
+    status=d.get('status') or {}
+    change=status.get('store_change_3y')
+    try:
+        decrease=change is not None and float(change)<0
+    except (TypeError,ValueError):
+        decrease=False
+    matched=set()
+    if bottleneck=='진입 병목' and any('개업' in x and '낮음' in x for x in factors):
+        matched.add('R1')
+    if bottleneck=='생존 병목' and (decrease or any('폐업' in x and '높음' in x for x in factors)):
+        matched.add('R3')
+    if bottleneck=='생존 병목' and decrease:
+        matched.add('R4')
+    if any('다양성' in x and '낮음' in x for x in factors):
+        matched.add('R5')
+    return matched
+
+
+def _policy_candidates(d):
+    """Match the team's policy-reference rules to actual officer-screen evidence.
+
+    R1/R3/R4/R5 require the corresponding on-screen factor; L1/L2 are general
+    regional reference information, not claimed remedies for a model diagnosis.
+    P1 requires a specific market/stall location (not available as a confirmed
+    selected-venue input); H1 is separate non-application reference material.
+    No user's eligibility or current availability is inferred.
+    """
+    unit=str(d.get('unit') or '')
+    gu=str(d.get('gu') or unit.split(' ')[0])
+    matched=_matched_policy_rules(d)
+    result=[]
+    seen=set()
+
+    def add(pid, rule, group):
+        if pid in seen:
+            return
+        p=_POLICY_BY_ID[pid]
+        seen.add(pid)
+        result.append({**p, 'rule':rule, 'group':group,
+                       'archived':('종료' in p['status']),
+                       'eligibility_confirmed':False})
+
+    # Analysis-linked policies: ONLY when the matching rule was established.
+    if 'R1' in matched:
+        for pid in ('E01','E02','E03'):
+            add(pid,'R1','분석 결과 관련 지원')
+        if gu=='서구':
+            add('E04','R1','분석 결과 관련 지원 · 지역 제한 확인')
+        if gu=='달서구':
+            add('E05','R1','분석 결과 관련 지원 · 지역 운영 확인')
+        if gu=='남구':
+            add('E08','R1','분석 결과 관련 지원 · 지역 제한 확인')
+    if 'R5' in matched:
+        for pid in ('E01','E03'):
+            add(pid,'R5','분석 결과 관련 지원')
+        if gu=='서구':
+            add('E04','R5','분석 결과 관련 지원 · 지역 제한 확인')
+        if gu=='남구':
+            add('E08','R5','분석 결과 관련 지원 · 지역 제한 확인')
+    if 'R3' in matched:
+        add('S01','R3','분석 결과 관련 지원 · 종료 공고 사례')
+    if 'R4' in matched:
+        # The actual eligibility of the selected 골목상권 and applicant remains unknown.
+        add('S05','R4','분석 결과 관련 지원 · 구역·조직 자격 확인')
+
+    # L1/L2: standard information, *not* causal solutions inferred from the model.
+    if d['diagnosis'].get('bottleneck')=='진입 병목':
+        add('E07','L1','지역·업종 일반 지원정보')
+        # E10 requires undisclosed applicant conditions; E11 is an office-space
+        # 모집 and not evidence of kitchen or food-service premises.
+    else:
+        # District-linked programs are shown only for matching districts;
+        # applicant-specific conditions must still be checked in the public notice.
+        district_info={'서구':'S06','북구':'S11','남구':'S12','수성구':'S16','달서구':'S17'}
+        if gu in district_info:
+            add(district_info[gu],'L2','지역·업종 일반 지원정보 · 해당 구')
+        add('S02','L2','지역·업종 일반 지원정보')
+        add('S03','L2','지역·업종 일반 지원정보')
+        if gu!='동구':
+            add('S04','L2','지역·업종 일반 지원정보 · 동구 제외')
+        add('S09','L2','지역·업종 일반 지원정보')
+        add('S10','L2','지역·업종 일반 지원정보')
+
+    # H1 is for an officially indicated planning area only, never a proven
+    # eligible address. We cannot tell whether a particular venue is in 187-1 일원.
+    if unit=='중구 동성로2가':
+        add('S07','H1','담당자 참고 · 해당 지정구역 별도 확인')
+
+    # Keep the report legible, retaining analysis-linked and locally relevant
+    # items ahead of generic reference information. This is NOT a ranking of
+    # application success, funding priority, or project effectiveness.
+    return result[:9]
+
+
+_POLICY_RULE_REASONS = {
+    'R1': '진입 병목과 최근 개업률 낮음이 함께 확인되어, 신규 진입 준비를 돕는 지원을 검토합니다.',
+    'R3': '생존 병목과 폐업률 높음 또는 점포 감소가 함께 확인되어, 영업 유지·경영개선 지원을 검토합니다.',
+    'R4': '생존 병목과 점포 감소가 함께 확인되어, 상인 조직을 통한 공동 대응 사업을 검토합니다.',
+    'R5': '업종 다양성 낮음이 실제 진단 요인으로 나타나 아이템 구체화·차별화 지원을 검토합니다.',
+    'L1': '지역·업종과 관련된 일반 창업 지원정보입니다. 진입 병목의 원인이나 개인의 적격성이 입증된 것은 아닙니다.',
+    'L2': '해당 지역의 기존 영업 점포가 참고할 수 있는 일반 지원정보입니다. 생존 병목의 원인이나 개인의 적격성이 입증된 것은 아닙니다.',
+    'H1': '담당자 참고용 지정구역 사업입니다. 해당 동 전체를 지원 대상 구역으로 보거나 독립된 신청 공고로 취급할 수 없습니다.',
+}
+
+
+def _policy_rule_reason(p):
+    return _POLICY_RULE_REASONS.get(p['rule'], p['reason'])
+
+
+def _policy_prompt_data(d):
+    return [{'id':p['id'],'name':p['name'],'rule':p['rule'],
+             'group':p['group'],'status_at_review':p['status'],
+             'eligible':p['eligible'],'reason':_policy_rule_reason(p),
+             'conditions':p['note']}
+            for p in _policy_candidates(d)]
+
+
+def _policy_cards_html(d):
+    choices=_policy_candidates(d)
+    if not choices:
+        return ('<section class="dfb-ai-section dfb-ai-policy"><div class="dfb-ai-sec-head">'
+                '<span>연계</span><h3>정책·지원사업 참고 정보</h3></div>'
+                '<div class="dfb-ai-sec-body"><p>현재 확인된 화면 지표에 연결되는 정책 후보가 없습니다. '
+                '병목 유형만으로 개별 지원사업 자격을 판단하지 않습니다.</p></div></section>')
+    def e(v): return escape(str(v or ''),quote=True)
+    cards=[]
+    for p in choices:
+        status_label=('운영 사례 · 지난 공고' if p['archived'] else
+                      ('서비스·상담 안내' if p['status'] in ('서비스 안내','상담 안내','입점 상담') else
+                       '접수 여부 확인'))
+        tags=f'<span class="dfb-policy-chip">{e(p["group"])}</span><span class="dfb-policy-chip">{e(p["rule"])}</span>'
+        title=f'<a href="{e(p["url"])}" target="_blank" rel="noopener noreferrer">{e(p["name"])}</a>'
+        reason=_policy_rule_reason(p)
+        cards.append('<div class="dfb-policy-item">'
+                     f'<div class="dfb-policy-item-top"><strong>{title}</strong><span class="dfb-policy-status">{e(status_label)}</span></div>'
+                     f'<div class="dfb-policy-tags">{tags}</div>'
+                     f'<p class="dfb-policy-detail">{e(reason)}</p>'
+                     f'<div class="dfb-policy-meta">대상(공고 기준): {e(p["eligible"])} · 확인 상태: {e(p["status"])}</div>'
+                     f'<div class="dfb-policy-meta">확인 사항: {e(p["note"])}</div>'
+                     f'<div class="dfb-policy-source">{e(p["agency"])} · <a href="{e(p["url"])}" target="_blank" rel="noopener noreferrer">공식 안내·근거 열기</a></div>'
+                     '</div>')
+    style="""<style>
+    .dfb-ai-policy .dfb-policy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .dfb-ai-policy .dfb-policy-item{border:1px solid #e4e6e9;border-radius:11px;padding:15px;background:#fff;min-width:0}
+    .dfb-policy-item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+    .dfb-policy-item-top strong{font-size:15px;line-height:1.5;color:#202630}
+    .dfb-policy-item-top a,.dfb-policy-source a{color:#a64b26!important;text-decoration:underline}
+    .dfb-policy-status{font-size:11px;font-weight:800;color:#805727;background:#f9f2e6;padding:4px 8px;border-radius:4px}
+    .dfb-policy-tags{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+    .dfb-policy-chip{font-size:11px;font-weight:750;color:#606979;background:#f3f4f6;border-radius:4px;padding:4px 6px}
+    .dfb-ai-policy .dfb-policy-detail{font-size:13px!important;line-height:1.65!important;margin:7px 0!important;color:#384251}
+    .dfb-policy-meta,.dfb-policy-source{font-size:12px!important;line-height:1.65!important;color:#667181;overflow-wrap:anywhere}
+    .dfb-ai-policy .dfb-policy-disclaimer{font-size:12px!important;line-height:1.65!important;color:#6b7280;margin:0 0 13px!important}
+    @media(max-width:730px){.dfb-ai-policy .dfb-policy-grid{grid-template-columns:1fr}}
+    </style>"""
+    notice=('정책·지원사업은 2026년 11월 28일 기준 검토자료에 기반한 참고 후보입니다. '
+            '실시간 접수 여부, 잔여 예산, 개별 사업자 자격 및 정책 효과는 확인되지 않았습니다. '
+            '종료 공고는 과거 운영 사례로만 표시합니다.')
+    return (style+'<section class="dfb-ai-section dfb-ai-policy">'
+            '<div class="dfb-ai-sec-head"><span>연계</span><h3>분석 결과와 연결한 정책·지원사업 참고 정보</h3></div>'
+            f'<div class="dfb-ai-sec-body"><p class="dfb-policy-disclaimer">{e(notice)}</p>'
+            '<div class="dfb-policy-grid">'+''.join(cards)+'</div></div></section>')
+
+
+def _policy_pdf_text(d):
+    choices=_policy_candidates(d)
+    if not choices:
+        return '현재 화면의 추천 규칙에 일치하는 정책 정보가 없습니다.'
+    lines=['정책 공고 검토 기준: 2026.11.28. 실시간 접수 여부·개별 자격 확인되지 않음.']
+    for p in choices:
+        status='종료 공고 사례' if p['archived'] else '접수·자격 확인 필요'
+        lines.extend(['',f'- [{p["id"]}/{p["rule"]}] {p["name"]} ({status})',
+                      f'  추천 근거: {_policy_rule_reason(p)}',
+                      f'  대상: {p["eligible"]}',
+                      f'  조건: {p["note"]}',
+                      f'  출처: {p["agency"]} · {p["url"]}'])
+    return '\n'.join(lines)
+
 def _input_for_report(unit: str):
     frame=pd.read_csv(ROOT/'data/officer_dongs.csv',encoding='utf-8-sig')
     matches=frame.loc[frame['unit'].eq(unit)]
@@ -354,7 +544,10 @@ def _prompt(d):
         "병목 진단과 실제 확인된 지표에 근거해 현장 조사를 먼저 수행한 후 검토할 실무 방향 2~3개를 제시한다. "
         "각 방향은 '관찰된 근거 → 현장 확인 조건 → 조건이 맞을 때 검토할 조치' 순서로 쓴다. "
         "데이터베이스 구축 계획, 연결 예정, 미표시 안내는 본문에 쓰지 않는다. "
-        "support_programs가 비어 있으면 절대로 실제 사업명, 시행기관, 선정 조건, 예산액, 지원 금액, 성과를 만들지 않는다. "
+        "실제 지원사업명을 언급할 때는 반드시 아래 [검증된 정책 후보]에 있는 이름에만 한정하라. "
+        "정책 후보는 2026.11.28 검토자료이며 신청 자격이나 현재 접수 중임을 확정하지 않는다. "
+        "종료 공고는 '지난 공고 사례'라고 명시하고 신청할 수 있다고 설명하지 않는다. "
+        "L1/L2 일반 지원정보를 실제 병목의 인과적 해결책인 것처럼 연결하지 않는다. "
         "최종 지원 우선순위는 정하지 않는다.\n"
         "5) onsite_checks: 현장 담당자가 바로 사용할 질문 3~4개(각 70~135자). "
         "각 항목은 (가) 어떤 사실을 확인할지 (나) 무엇을 수집·관찰할지 "
@@ -379,6 +572,9 @@ def _prompt(d):
         "원본에 없는 외부 평균·지역 순위·공실률·관광객·임대료 수준·고객 수·매출 등은 숫자든 사실이든 추가 금지. "
         "top_factors의 '높음/낮음'은 입력에 제공된 상대적 분류이며 해당 값의 수치를 임의로 계산하지 마라.\n"
         f"검증된 화면 지표: {json.dumps(metrics,ensure_ascii=False)}\n\n"
+        f"[검증된 정책 후보: 참고자료 2026.11.28] {json.dumps(_policy_prompt_data(d),ensure_ascii=False)}\n"
+        "후보에 없는 사업을 생성하거나 공고 상태를 최신이라고 가정하지 말 것. 정책 결정은 현장·공고 재확인을 전제로 한다.\n\n"
+
         f"팀 보고서 운영 규칙(상충 시 사실과 안전 관련 규칙을 우선):\n{rules}\n\n"
         f"지역별 입력 데이터(JSON):\n{json.dumps(d,ensure_ascii=False,default=str)}"
     )
@@ -471,6 +667,14 @@ def _ai_report_payload(raw: str):
             item=[]
         obj[key]=[_clean_report_language(x.strip()[:650]) for x in item if isinstance(x,str) and x.strip()][:5]
     return obj
+
+def _ai_report_is_usable(raw: str) -> bool:
+    """Only show a genuine, usable Gemini report; never relabel a draft as AI."""
+    parsed=_ai_report_payload(raw)
+    return bool(parsed and parsed.get('summary') and
+                parsed.get('factors') and parsed.get('support_directions') and
+                parsed.get('onsite_checks'))
+
 
 def _report_metric_cells(d):
     """Measured numbers come only from CSV, never generated LLM text."""
@@ -646,9 +850,7 @@ def _ai_report_html(raw: str, d) -> str:
         looks_like_json=bool(re.search(r'^\s*(?:```json\s*)?[\{\[]',str(raw or ''),re.I))
         if looks_like_json:
             return ('<div class="dfb-ai-muted" style="margin-bottom:12px">'
-                    'AI 응답 일부가 손상되어 검증된 기본 초안을 대신 표시합니다. '
-                    'AI 보고서를 다시 생성하면 새 구조로 확인할 수 있습니다.</div>'
-                    + _draft_report_html(d))
+                    'Gemini 응답이 불완전합니다. 페이지를 새로고침해 다시 시도해 주세요.</div>')
         lines=_clean_report_language(str(raw or '')).splitlines()
         parts=[]; buf=[]
         def flush():
@@ -674,7 +876,7 @@ def _ai_report_html(raw: str, d) -> str:
         content=(section('01','근거 숫자','<div class="dfb-ai-metrics">'+metrics+'</div>')
                  +section('02','AI 분석 내용',''.join(parts),'dfb-ai-legacy')
                  +section('03','다음 데이터 갱신 시 확인할 지표',_next_refresh_html(d),'dfb-ai-refresh'))
-    return '<article class="dfb-ai-report"><div class="dfb-ai-summary">'+intro+'</div>'+content+'</article>'
+    return '<article class="dfb-ai-report"><div class="dfb-ai-summary">'+intro+'</div>'+content+_policy_cards_html(d)+'</article>'
 
 
 def _ai_report_pdf_text(raw: str, d) -> str:
@@ -715,6 +917,7 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend(f'- {title} | 현재 기준: {baseline} | 다음 확인: {check}'
                  for title,baseline,check in _next_refresh_indicators(d))
     parts.extend(['','08 / 해석상의 한계' if obj['decision_paths'] else '07 / 해석상의 한계',obj['limitations']])
+    parts.extend(['','09 / 정책·지원사업 참고 후보',_policy_pdf_text(d)])
     return '\n'.join(parts)
 
 @st.cache_data(ttl=6*60*60, max_entries=300, show_spinner=False)
@@ -745,14 +948,14 @@ def _gemini_generate_cached(unit: str, data_json: str, _api_key: str):
             if attempt == max_attempts - 1:
                 raise RuntimeError(
                     'Gemini 서버 연결이 불안정해 자동 재시도 후에도 응답을 받지 못했습니다. '
-                    '기본 초안은 계속 사용할 수 있습니다.'
+                    '보고서 페이지를 새로고침해 다시 시도해 주세요.'
                 ) from exc
         else:
             if response.ok:
                 try:
                     body = response.json()
                 except ValueError as exc:
-                    raise RuntimeError('Gemini 응답 형식을 읽을 수 없습니다. 기본 초안을 사용해 주세요.') from exc
+                    raise RuntimeError('Gemini 응답 형식을 읽을 수 없습니다. 보고서 페이지를 새로고침해 다시 시도해 주세요.') from exc
                 result = '\n'.join(
                     part.get('text', '')
                     for candidate in body.get('candidates', [])
@@ -760,7 +963,9 @@ def _gemini_generate_cached(unit: str, data_json: str, _api_key: str):
                     if isinstance(part, dict)
                 )
                 if not result.strip():
-                    raise RuntimeError('Gemini가 보고서 내용을 반환하지 않았습니다. 기본 초안을 사용해 주세요.')
+                    raise RuntimeError('Gemini가 보고서 내용을 반환하지 않았습니다. 페이지를 새로고침해 다시 시도해 주세요.')
+                if not _ai_report_is_usable(result):
+                    raise RuntimeError('Gemini 응답이 불완전하여 AI 보고서로 표시하지 않았습니다. 페이지를 새로고침해 다시 시도해 주세요.')
                 return result.strip()
             if response.status_code == 429:
                 raise RuntimeError('Gemini API 사용량 한도(HTTP 429)를 확인해 주세요. 자동 재시도하지 않습니다.')
@@ -773,12 +978,12 @@ def _gemini_generate_cached(unit: str, data_json: str, _api_key: str):
             if attempt == max_attempts - 1:
                 raise RuntimeError(
                     f'Gemini 서버가 일시적으로 응답하지 않습니다 (HTTP {response.status_code}). '
-                    '자동 재시도 2회 후에도 실패했습니다. 기본 초안은 계속 사용할 수 있습니다.'
+                    '자동 재시도 2회 후에도 실패했습니다. 보고서 페이지를 새로고침해 다시 시도해 주세요.'
                 )
         # Exponential backoff with jitter to avoid retry storms (no extra quota requests on 429).
         time.sleep((2 ** attempt) + random.uniform(0.0, 0.4))
 
-    raise RuntimeError('Gemini 보고서를 생성하지 못했습니다. 기본 초안을 이용해 주세요.')
+    raise RuntimeError('Gemini 보고서를 생성하지 못했습니다. 보고서 페이지를 새로고침해 다시 시도해 주세요.')
 
 def _report_back_url(unit: str) -> str:
     """Return to the officer map and restore the previously viewed region/layer."""
@@ -909,6 +1114,33 @@ def show_report_page(unit: str):
     if d.get('out_of_scope'):
         st.warning('이 지역은 병목 예측 대상이 아닙니다. 담당자용 지도에서 과거 현황만 확인할 수 있습니다.')
         return
+
+    # Report route: clicking '이 동의 진단 리포트 보기' directly opens a Gemini
+    # report, never a draft. Cache successful results per selected dong.
+    # A failed API request shows an honest error, NOT a relabeled draft.
+    generated=st.session_state.setdefault('dfb_generated',{}).get(unit)
+    if generated and not _ai_report_is_usable(generated):
+        st.session_state['dfb_generated'].pop(unit,None)
+        generated=None
+    if not generated:
+        api_key=_key()
+        if not api_key:
+            st.error('Gemini API 키가 등록되지 않아 AI 보고서를 열 수 없습니다. Streamlit Secrets의 GEMINI_API_KEY를 확인해 주세요.')
+            st.stop()
+        if not _free_confirmed():
+            st.error('Gemini 무료 사용 설정을 확인할 수 없습니다. Streamlit Secrets의 GEMINI_FREE_TIER_CONFIRMED = true를 확인해 주세요.')
+            st.stop()
+        with st.spinner('Gemini AI가 지역 진단과 정책·지원사업 참고 정보를 작성하고 있습니다...'):
+            try:
+                generated=_gemini_generate_cached(
+                    unit,json.dumps(d,ensure_ascii=False,sort_keys=True,default=str),api_key)
+                if not _ai_report_is_usable(generated):
+                    raise RuntimeError('Gemini 보고서가 불완전합니다. 페이지를 새로고침해 다시 시도해 주세요.')
+            except (RuntimeError, requests.RequestException) as exc:
+                st.error('AI 보고서를 생성하지 못했습니다. ' + str(exc))
+                st.info('오류가 계속되면 Gemini API 설정을 확인한 뒤 이 페이지를 새로고침해 주세요.')
+                st.stop()
+            st.session_state['dfb_generated'][unit]=generated
 
     # These styles apply only to the native report route; the HTML map/landing
     # page, animations and filters are not altered.
@@ -1096,13 +1328,9 @@ def show_report_page(unit: str):
     simple_note = '단순 폐업률 기준 판정과 같은 방향' if d['diagnosis'].get('rule_agree') else '단순 폐업률 기준과 달라 현장 확인 필요'
     accuracy_note = f"과거 같은 구간 적중률 {int(round(float(d['diagnosis']['past_accuracy'])*100))}%"
     status_note = '들어오는 힘보다 버티는 힘이 약함' if d['diagnosis']['bottleneck']=='생존 병목' else '기존 점포 생존에 비해 신규 진입이 적음'
-    generated=st.session_state.get('dfb_generated',{}).get(unit)
-    report_modes=st.session_state.setdefault('dfb_report_modes',{})
-    mode=report_modes.get(unit,'ai' if generated else 'draft')
-    if mode=='ai' and not generated:
-        mode='draft'
-        report_modes[unit]='draft'
-    report_kind = 'AI 생성' if mode=='ai' and generated else '기본 초안'
+    # There is no mode switch: this route always represents a real AI result.
+    generated=st.session_state['dfb_generated'][unit]
+    report_kind='AI 생성'
     st.markdown(
         '<div class="dfb-report-rule"></div>'
         '<div class="dfb-report-top"><div><span class="dfb-report-kicker">DAEGU FOOD BIZ · 동별 진단 리포트</span>'
@@ -1118,68 +1346,32 @@ def show_report_page(unit: str):
         '</div>',
         unsafe_allow_html=True,
     )
-    base=_grounded_draft(d)
-    st.markdown(f'<div class="dfb-report-section-title">분석 보고서 <span class="dfb-report-mode">({report_kind})</span></div>',unsafe_allow_html=True)
-    if mode=='ai' and generated:
-        # Render a consistent report design. Escape all model text before adding HTML.
-        st.markdown(_ai_report_html(generated,d),unsafe_allow_html=True)
-    else:
-        st.markdown(_draft_report_html(d),unsafe_allow_html=True)
+    st.markdown('<div class="dfb-report-section-title">Gemini AI 진단 보고서</div>',unsafe_allow_html=True)
+    st.markdown(_ai_report_html(generated,d),unsafe_allow_html=True)
 
-    # Must remain outside the AI-generated document so the LLM cannot omit it.
+    # Keep the independent, non-LLM safety notice for entry bottlenecks.
     if d['diagnosis']['bottleneck']=='진입 병목':
         st.warning('**필수 현장 조사** — '+_field_survey('진입 병목'))
 
     st.markdown('---')
-    key=_key()
-    confirmed=_free_confirmed()
-    ready=bool(key and confirmed)
-    has_ai=bool(generated)
-    # All controls are kept on one row with the same monochrome UI language;
-    # only the AI action uses an accent color. No captions under buttons.
-    c1,c2,c3=st.columns([1.0,1.75,1.3],gap='small')
-    with c1:
-        if st.button('초안 보기',key=f'draft_{unit}',use_container_width=True):
-            report_modes[unit]='draft'
-            st.rerun()
-    with c2:
-        ai_label='AI 보고서 보기' if has_ai and mode=='draft' else ('Gemini 무료 AI 보고서 생성' if not has_ai else 'AI 보고서 다시 생성')
-        if st.button(ai_label,type='primary',key=f'gemini_{unit}',disabled=not (ready or (has_ai and mode=='draft')),use_container_width=True):
-            if has_ai and mode=='draft':
-                report_modes[unit]='ai'
-                st.rerun()
-            else:
-                with st.spinner('공개 분석 자료로 보고서를 작성하는 중입니다...'):
-                    try:
-                        result=_gemini_generate_cached(unit,json.dumps(d,ensure_ascii=False,sort_keys=True,default=str),key)
-                        st.session_state.setdefault('dfb_generated',{})[unit]=result
-                        report_modes[unit]='ai'
-                        st.rerun()
-                    except (RuntimeError,requests.RequestException) as exc:
-                        st.error(str(exc))
-    with c3:
-        text_to_save=(_ai_report_pdf_text(generated,d) if mode=='ai' and generated else base)
-        if d['diagnosis']['bottleneck']=='진입 병목':
-            text_to_save+='\n\n필수 현장 조사: '+_field_survey('진입 병목')
-        try:
-            pdf_data = make_report_pdf(
-                unit=unit, report_text=text_to_save, mode=report_kind,
-                bottleneck=str(d['diagnosis']['bottleneck']),
-                confidence=str(d['diagnosis']['confidence']),
-                as_of=str(d['as_of']),
-                survey_note=_field_survey(str(d['diagnosis']['bottleneck'])),
-            )
-            st.download_button('PDF 다운로드', data=pdf_data,
-                file_name=f'daegu_food_biz_{unit.replace(" ", "_")}_report.pdf',
-                mime='application/pdf', use_container_width=True,
-                key=f'pdf_{unit}_{mode}')
-        except Exception as exc:
-            st.error('PDF 생성에 실패했습니다. 설치된 PDF 라이브러리와 한글 글꼴을 확인해 주세요.')
-
-    if not key:
-        st.info('무료 Gemini API 키가 아직 등록되지 않았습니다. Streamlit Secrets에 GEMINI_API_KEY를 등록하면 AI 보고서를 생성할 수 있습니다.')
-    elif not confirmed:
-        st.warning('무료 프로젝트·결제 미연결 여부를 확인한 후 GEMINI_FREE_TIER_CONFIRMED = true를 설정해 주세요.')
+    # PDF 다운로드 is the report page's sole action button.
+    text_to_save=_ai_report_pdf_text(generated,d)
+    if d['diagnosis']['bottleneck']=='진입 병목':
+        text_to_save+='\n\n필수 현장 조사: '+_field_survey('진입 병목')
+    try:
+        pdf_data=make_report_pdf(
+            unit=unit, report_text=text_to_save, mode=report_kind,
+            bottleneck=str(d['diagnosis']['bottleneck']),
+            confidence=str(d['diagnosis']['confidence']),
+            as_of=str(d['as_of']),
+            survey_note=_field_survey(str(d['diagnosis']['bottleneck'])),
+        )
+        st.download_button('PDF 다운로드', data=pdf_data,
+            file_name=f'daegu_food_biz_{unit.replace(" ", "_")}_report.pdf',
+            mime='application/pdf', use_container_width=True,
+            key=f'pdf_{unit}_ai')
+    except Exception:
+        st.error('PDF 생성에 실패했습니다. 설치된 PDF 라이브러리와 한글 글꼴을 확인해 주세요.')
 
 # Handle native report page in a new tab. This keeps the existing map mounted.
 requested_unit=st.query_params.get('report_unit')
