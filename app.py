@@ -522,7 +522,7 @@ def _prompt(d):
         '"interpretation":"숫자와 원인을 연결한 해석 4~6문장",'
         '"factors":["요인별 근거와 의미를 담은 구체적 문장 1","문장 2","문장 3"],'
         '"support_directions":["확인 조건·근거·검토 목적이 있는 조건부 방향"],'
-        '"onsite_checks":["확인 질문 + 확인 방법/자료 + 판별 목적"],'
+        '"onsite_checks":[{"ga":"현장 확인할 사실","na":"확인 방법·수집 자료","da":"조사 결과로 구분할 판단 기준"}],'
         '"decision_paths":["현장에서 A가 확인되면 → 다음에 검토할 사항", "B가 확인되면 → 다른 검토 사항"],'
         '"limitations":"해석상 한계 2~3문장"}\n\n'
         "[지역별 구체성: 필수 품질 기준]\n"
@@ -549,11 +549,12 @@ def _prompt(d):
         "종료 공고는 '지난 공고 사례'라고 명시하고 신청할 수 있다고 설명하지 않는다. "
         "L1/L2 일반 지원정보를 실제 병목의 인과적 해결책인 것처럼 연결하지 않는다. "
         "최종 지원 우선순위는 정하지 않는다.\n"
-        "5) onsite_checks: 현장 담당자가 바로 사용할 질문 3~4개(각 70~135자). "
-        "각 항목은 (가) 어떤 사실을 확인할지 (나) 무엇을 수집·관찰할지 "
-        "(다) 어떤 해석을 구분하는 데 쓰일지를 명확히 포함한다. "
-        "(가), (나), (다)를 각각 완결된 독립 문장으로 적고, 서로 합쳐 쓰지 않는다. "
-        "순서는 반드시 (가)→(나)→(다)로 유지한다."
+        "5) onsite_checks: 현장 확인 3~4개를 JSON 객체 배열로 작성한다. "
+        "객체마다 ga, na, da 키를 모두 채우고 문자열 값은 각 1개의 독립된 한국어 문장으로 쓴다. "
+        "ga=(가) 실제로 확인할 사실, na=(나) 확인 방법·현장에서 수집할 자료, "
+        "da=(다) 그 결과로 구분할 원인이나 정책 검토 판단 기준이다. "
+        "한 필드에 다른 필드 내용을 합쳐 쓰거나 (가)(나)(다)를 이어서 쓰지 않는다. "
+        "웹 화면과 PDF가 세 필드를 각각 (가) / (나) / (다) 줄로 표시한다. "
         " 진입 병목이라면 *안정적 기존 점포 때문에 신규 진입이 낮은 경우*와 *수요 저하/진입 장애로 신규 진입이 낮은 경우*를 "
         "현장 조사로 구분하는 과정을 반드시 포함한다. 생존 병목은 개업 후 초기 이탈 여부, "
         "폐업 사유, 업종 구성 및 비용 조건의 확인을 우선 제안하되 관측하지 않은 사실을 단언하지 않는다.\n"
@@ -659,13 +660,37 @@ def _ai_report_payload(raw: str):
     for key in ('summary','interpretation','limitations'):
         item=obj.get(key,'')
         obj[key]=_clean_report_language(item.strip()[:1400]) if isinstance(item,str) else ''
-    for key in ('factors','support_directions','onsite_checks','decision_paths'):
+    for key in ('factors','support_directions','decision_paths'):
         item=obj.get(key,[])
         if isinstance(item,str):
             item=[item]
         if not isinstance(item,list):
             item=[]
         obj[key]=[_clean_report_language(x.strip()[:650]) for x in item if isinstance(x,str) and x.strip()][:5]
+    # New Gemini responses provide three explicit fields. Keep old string
+    # reports readable without losing their original (가)/(나)/(다) text.
+    checks=obj.get('onsite_checks',[])
+    if isinstance(checks,(str,dict)):
+        checks=[checks]
+    if not isinstance(checks,list):
+        checks=[]
+    normalized=[]
+    for item in checks[:5]:
+        if isinstance(item,dict):
+            fields={}
+            for key, aliases in {
+                'ga': ('ga','가','(가)'),
+                'na': ('na','나','(나)'),
+                'da': ('da','다','(다)'),
+            }.items():
+                value=next((item[k] for k in aliases if isinstance(item.get(k),str) and item[k].strip()),'')
+                if value:
+                    fields[key]=_clean_report_language(value.strip()[:650])
+            if fields:
+                normalized.append(fields)
+        elif isinstance(item,str) and item.strip():
+            normalized.append(_clean_report_language(item.strip()[:650]))
+    obj['onsite_checks']=normalized
     return obj
 
 def _ai_report_is_usable(raw: str) -> bool:
@@ -770,17 +795,31 @@ def _next_refresh_html(d):
     )
 
 
-def _onsite_check_segments(value: str):
-    """Split Gemini's inline (가)/(나)/(다) without rewriting its facts.
+def _onsite_check_segments(value):
+    """Preserve each on-site check as distinct (가), (나), (다) rows.
 
-    Returns a leading note (if any) and ordered (marker, body) pairs.
-    When a response has no 가나다 markers, caller renders the original line.
+    Supports structured Gemini objects and previously generated string reports.
+    Never invents field observations or missing survey evidence.
     """
+    if isinstance(value,dict):
+        parts=[]
+        for marker,key in (('가','ga'),('나','na'),('다','da')):
+            item=value.get(key,'')
+            if isinstance(item,str) and item.strip():
+                body=re.sub(r'^\s*(?:\('+marker+r'\)|'+marker+r'[).:])\s*','',item.strip()).strip()
+                if body:
+                    parts.append((marker,body))
+        return '',parts
     value=str(value or '').strip()
     marker_re=re.compile(r'(?<![가-힣A-Za-z0-9])(?:\(([가나다])\)|([가나다])[).:])\s*')
     marks=list(marker_re.finditer(value))
     if not marks:
-        return '', []
+        # Older model variants sometimes emitted three sentences without labels.
+        # Split only the unambiguous three-sentence case, without changing words.
+        sentences=[x.strip() for x in re.split(r'(?<=[.!?])\s+(?=[가-힣])',value) if x.strip()]
+        if len(sentences)==3:
+            return '',list(zip(('가','나','다'),sentences))
+        return '',[]
     intro=value[:marks[0].start()].strip()
     segments=[]
     for i,m in enumerate(marks):
@@ -801,11 +840,12 @@ def _onsite_check_html(items) -> str:
             inner=(f'<div class="dfb-onsite-intro">{escape(intro,quote=True)}</div>' if intro else '')
             for mark,body in parts:
                 inner+=(f'<div class="dfb-onsite-line">'
-                        f'<span class="dfb-onsite-mark">{mark}</span>'
+                        f'<span class="dfb-onsite-mark">({mark})</span>'
                         f'<span class="dfb-onsite-text">{escape(body,quote=True)}</span>'
                         '</div>')
         else:
-            inner=f'<div class="dfb-onsite-plain">{escape(str(item),quote=True)}</div>'
+            inner=(f'<div class="dfb-onsite-line"><span class="dfb-onsite-mark">(가)</span>'
+                   f'<span class="dfb-onsite-text">{escape(str(item),quote=True)}</span></div>')
         chunks.append(f'<div class="dfb-onsite-item">'
                       f'<div class="dfb-onsite-index">현장 확인 {idx:02d}</div>{inner}</div>')
     return '<div class="dfb-onsite-list">'+''.join(chunks)+'</div>'
@@ -908,7 +948,7 @@ def _ai_report_pdf_text(raw: str, d) -> str:
         if check_parts:
             parts.extend(f'- **({mark})** {body}' for mark,body in check_parts)
         else:
-            parts.append('- '+str(item))
+            parts.append('- **(가)** '+str(item))
         parts.append('')
     if obj['decision_paths']:
         parts.extend(['','07 / 현장 결과에 따른 다음 판단'])
@@ -1235,11 +1275,11 @@ def show_report_page(unit: str):
     .dfb-onsite-index{font-size:11px!important;line-height:1.5!important;color:#9b5728!important;
        font-weight:850!important;letter-spacing:.02em;margin-bottom:7px}
     .dfb-onsite-intro{font-size:13px!important;line-height:1.65!important;color:#4b5663!important;margin:0 0 8px}
-    .dfb-onsite-line{display:grid;grid-template-columns:23px minmax(0,1fr);align-items:start;
+    .dfb-onsite-line{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;
        column-gap:8px;padding:7px 0;border-top:1px solid #f0f1f2}
     .dfb-onsite-line:first-of-type{border-top:0}
     .dfb-onsite-mark{display:inline-flex;align-items:center;justify-content:center;margin-top:2px;
-       width:22px;height:22px;border-radius:5px;background:#f4ece5;color:#a2511e!important;
+       width:36px;height:24px;border-radius:5px;background:#f4ece5;color:#a2511e!important;
        font-size:12px!important;font-weight:850!important;line-height:1!important}
     .dfb-onsite-text,.dfb-onsite-plain{display:block;color:#384251!important;
        font-size:13px!important;line-height:1.7!important;word-break:keep-all;overflow-wrap:anywhere}
