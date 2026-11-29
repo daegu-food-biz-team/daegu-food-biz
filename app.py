@@ -420,8 +420,7 @@ def _policy_cards_html(d):
     .dfb-ai-policy .dfb-policy-disclaimer{font-size:12px!important;line-height:1.65!important;color:#6b7280;margin:0 0 13px!important}
     @media(max-width:730px){.dfb-ai-policy .dfb-policy-grid{grid-template-columns:1fr}}
     </style>"""
-    notice=('2026.11.28 기준 정책 정보입니다. 종료된 사업은 지난 공고 사례이며, '
-            '신청 전 최신 공고를 확인해 주세요.')
+    notice='종료된 사업은 지난 공고 사례입니다. 신청 전 최신 공고를 확인해 주세요.'
     return (style+'<section class="dfb-ai-section dfb-ai-policy">'
             '<div class="dfb-ai-sec-head"><span>연계</span><h3>분석 결과와 연결한 정책·지원사업 참고 정보</h3></div>'
             f'<div class="dfb-ai-sec-body"><p class="dfb-policy-disclaimer">{e(notice)}</p>'
@@ -432,7 +431,7 @@ def _policy_pdf_text(d):
     choices=_policy_candidates(d)
     if not choices:
         return '현재 화면의 추천 규칙에 일치하는 정책 정보가 없습니다.'
-    lines=['2026.11.28 기준 정책 정보. 종료된 사업은 지난 공고 사례이며, 신청 전 최신 공고 확인 필요.']
+    lines=['종료된 사업은 지난 공고 사례입니다. 신청 전 최신 공고를 확인해 주세요.']
     for p in choices:
         status='종료 공고 사례' if p['archived'] else '접수·자격 확인 필요'
         lines.extend(['',f'- [{p["id"]}/{p["rule"]}] {p["name"]} ({status})',
@@ -441,6 +440,88 @@ def _policy_pdf_text(d):
                       f'  조건: {p["note"]}',
                       f'  출처: {p["agency"]} · {p["url"]}'])
     return '\n'.join(lines)
+
+
+
+def _support_directions_for_report(obj, d):
+    """Use complete Gemini directions; otherwise add verified, region-specific detail.
+
+    The model occasionally returns only two brief sentences. The fallback uses
+    CSV measurements and matched policy rules only, without fabricating new
+    programs, observed causes, applicant eligibility, or policy effects. This
+    function is shared by HTML and PDF, including already-cached AI responses.
+    """
+    generated=[str(x).strip() for x in obj.get('support_directions', [])
+               if isinstance(x,str) and str(x).strip()]
+    if len(generated)>=3 and all(len(x)>=85 for x in generated[:3]):
+        return generated[:3]
+
+    m={name:value for name,value,_ in _report_metric_cells(d)}
+    g=d.get('diagnosis') or {}
+    factors=' · '.join(str(x) for x in d.get('top_factors') or [])
+    unit=str(d.get('unit') or '해당 지역')
+    change=m.get('최근 3년 점포 증감','자료 없음')
+    opened=m.get('최근 3년 개업','자료 없음')
+    closed=m.get('최근 3년 폐업','자료 없음')
+    pop=m.get('최근 3년 인구 변화','자료 없음')
+    matched=_matched_policy_rules(d)
+    results=[]
+
+    if g.get('bottleneck')=='생존 병목':
+        if 'R3' in matched:
+            results.append(
+                f'{unit} 지역은 생존 병목으로 진단됐고 최근 3년 점포 증감 {change}, 폐업 {closed}가 관찰된다. '
+                '이 지표를 영업 유지·경영개선 관련 지원의 검토 근거로 삼되, 실제 폐업 사유와 개별 점포의 매출 감소 등 '
+                '위기 요건은 확인되지 않았으므로 현장 조사 후 적합성을 판단해야 한다.'
+            )
+        if 'R4' in matched:
+            results.append(
+                f'최근 3년 점포 수 변화가 {change}로 나타난 점을 근거로 상인 조직의 공동 대응을 검토할 수 있다. '
+                '다만 골목경제권 등 지역 단위 사업의 적용을 위해서는 실제 상인 조직의 존재, 해당 구역의 지정 여부, '
+                '신청 주체 및 구체적인 사업 조건을 별도로 확인해야 한다.'
+            )
+        results.append(
+            f'최근 3년 개업 {opened}와 폐업 {closed}, 인구 변화 {pop}의 관계를 함께 살펴 '
+            '신규 점포의 초기 이탈인지 장기 영업 점포의 이탈인지 먼저 구분할 필요가 있다. '
+            '임대료·업종 경쟁·현장 이용 흐름을 조사한 뒤 경영 상담이나 창업 전 정보 제공 중 어떤 방향이 적절한지 검토한다.'
+        )
+    else:
+        if 'R1' in matched:
+            results.append(
+                f'{unit} 지역은 진입 병목이며 최근 3년 개업 {opened}, 점포 증감 {change}가 확인된다. '
+                '신규 진입 준비를 돕는 교육·상담 등의 지원을 검토할 수 있지만, '
+                '기존 점포의 안정적 유지로 진입이 적은 경우와 실제 공실·임대 조건 등 진입 장애로 적은 경우를 현장에서 먼저 구분해야 한다.'
+            )
+        if 'R5' in matched:
+            results.append(
+                '진단 요인에 업종 다양성 낮음이 포함되어 업종 구성과 차별화 가능성을 추가 점검할 필요가 있다. '
+                '현장 업종 분포와 신규 진입 업종을 확인한 후 아이템 구체화·사업 준비 지원 등을 검토하되, '
+                '업종 집중을 실제 과밀이나 매출 감소의 원인으로 단정하지 않는다.'
+            )
+        results.append(
+            f'최근 3년 점포 증감 {change}와 인구 변화 {pop}의 방향을 비교해 '
+            '주민등록 인구 흐름이 실제 외식 이용 수요와 일치하는지 확인해야 한다. '
+            '현장의 방문·이용 흐름과 업종별 개폐업 상황을 추가 조사한 후, '
+            '창업 준비 정보 제공이 적절한지 또는 별도의 수요·입지 검토가 우선인지 판단한다.'
+        )
+        results.append(
+            f'최근 3년 개업 {opened}, 폐업 {closed} 및 점포 현황을 참고해 '
+            '점포 유지의 안정성과 신규 진입의 관계를 함께 조사한다. '
+            '실제 공실과 임대 조건, 업종 구성에서 진입 장애가 확인되는 경우에만 '
+            '그 원인에 맞는 지원 유형을 검토하며, 개인의 신청 적격성은 별도로 확인한다.'
+        )
+
+    # Common third option for cases with only one linked rule. Not a new
+    # policy recommendation; this is an evidence-gathering and eligibility step.
+    if len(results)<3:
+        results.append(
+            f'실제 진단에 작용한 요인({factors or "추가 현장 확인 필요"})을 현장 자료와 대조한다. '
+            '지역 내 점포의 영업 조건과 관련 지원사업의 대상·지역·신청 주체 요건을 확인한 뒤 '
+            '실무적으로 검토할 지원 범위를 좁혀야 하며, 병목 유형만으로 개별 사업자의 자격이나 지원 우선순위를 정하지 않는다.'
+        )
+    # Ensure every rendered report has three nonduplicate, sufficiently
+    # explanatory directions, even if the model response was very short.
+    return results[:3]
 
 def _input_for_report(unit: str):
     frame=pd.read_csv(ROOT/'data/officer_dongs.csv',encoding='utf-8-sig')
@@ -536,11 +617,13 @@ def _prompt(d):
         "3) factors: 실제 top_factors의 각 항목을 가능한 한 하나씩 짚어 3개 문장(각 약 80~140자)을 쓴다. "
         "각 문장은 '관측된 요인 → 진단과 연결되는 이유 → 아직 확인 안 된 변수' 순서로 작성한다. "
         "같은 뜻의 표현 반복, 공허한 '지원이 필요하다' 문장 금지.\n"
-        "4) support_directions: 정책 시행을 지시하지 말고 검토할 지원 *유형*만 제안한다. "
-        "policy_types가 있다면 그 목록의 표현만 사용하여 각 1~2문장(각 90~160자)으로 "
+        "4) support_directions: 반드시 서로 다른 실무 검토 방향 3개를 작성한다(각 100~170자, 총 3개). "
+        "정책 시행을 지시하지 말고 검토할 지원 *유형*만 제안한다. "
+        "지역의 검증된 수치를 최소 하나씩 활용하되 같은 숫자·정책명만 반복하지 않는다. "
+        "policy_types가 있다면 그 목록의 표현만 사용하여 각 1~2문장으로 "
         "'이 지역의 근거 → 왜 검토 후보인지 → 무엇이 확인되어야 검토할 수 있는지'를 설명한다. "
         "policy_types가 없다면 구체적인 시행 사업명이나 지원 대상 자격을 만들어내지 말고, "
-        "병목 진단과 실제 확인된 지표에 근거해 현장 조사를 먼저 수행한 후 검토할 실무 방향 2~3개를 제시한다. "
+        "병목 진단과 실제 확인된 지표에 근거해 현장 조사를 먼저 수행한 후 검토할 실무 방향을 3개 제시한다. "
         "각 방향은 '관찰된 근거 → 현장 확인 조건 → 조건이 맞을 때 검토할 조치' 순서로 쓴다. "
         "데이터베이스 구축 계획, 연결 예정, 미표시 안내는 본문에 쓰지 않는다. "
         "실제 지원사업명을 언급할 때는 반드시 아래 [검증된 정책 후보]에 있는 이름에만 한정하라. "
@@ -1004,7 +1087,7 @@ def _ai_report_html(raw: str, d) -> str:
                + (f'<p class="dfb-ai-summary-sub">{e(obj["interpretation"])}</p>' if obj['interpretation'] else ''))
         content=(section('01','근거 숫자','<div class="dfb-ai-metrics">'+metrics+'</div>')
                  + section('02','진단에 작용한 요인',bullets(obj['factors']))
-                 +section('03','먼저 검토할 지원 방향',bullets(obj['support_directions']))
+                 +section('03','먼저 검토할 지원 방향',bullets(_support_directions_for_report(obj,d)))
                  +_policy_cards_html(d)
                  +section('04','현장에서 확인할 사항',_onsite_check_html(obj['onsite_checks'],d))
                  +(section('05','현장 결과에 따른 다음 판단',
@@ -1062,7 +1145,7 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend(['','03 / 진단에 작용한 요인'])
     parts.extend('- '+x for x in obj['factors'])
     parts.extend(['','04 / 먼저 검토할 지원 방향'])
-    parts.extend('- '+x for x in obj['support_directions'])
+    parts.extend('- '+x for x in _support_directions_for_report(obj,d))
     parts.extend(['','05 / 지원 방향과 연계된 정책·지원사업 참고 후보',_policy_pdf_text(d)])
     parts.extend(['','06 / 현장 확인 사항'])
     for i, item in enumerate(_onsite_checks_for_report(obj['onsite_checks'],d), 1):
