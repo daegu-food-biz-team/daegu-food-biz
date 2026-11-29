@@ -420,9 +420,8 @@ def _policy_cards_html(d):
     .dfb-ai-policy .dfb-policy-disclaimer{font-size:12px!important;line-height:1.65!important;color:#6b7280;margin:0 0 13px!important}
     @media(max-width:730px){.dfb-ai-policy .dfb-policy-grid{grid-template-columns:1fr}}
     </style>"""
-    notice=('정책·지원사업은 2026년 11월 28일 기준 검토자료에 기반한 참고 후보입니다. '
-            '실시간 접수 여부, 잔여 예산, 개별 사업자 자격 및 정책 효과는 확인되지 않았습니다. '
-            '종료 공고는 과거 운영 사례로만 표시합니다.')
+    notice=('2026.11.28 기준 정책 정보입니다. 종료된 사업은 지난 공고 사례이며, '
+            '신청 전 최신 공고를 확인해 주세요.')
     return (style+'<section class="dfb-ai-section dfb-ai-policy">'
             '<div class="dfb-ai-sec-head"><span>연계</span><h3>분석 결과와 연결한 정책·지원사업 참고 정보</h3></div>'
             f'<div class="dfb-ai-sec-body"><p class="dfb-policy-disclaimer">{e(notice)}</p>'
@@ -433,7 +432,7 @@ def _policy_pdf_text(d):
     choices=_policy_candidates(d)
     if not choices:
         return '현재 화면의 추천 규칙에 일치하는 정책 정보가 없습니다.'
-    lines=['정책 공고 검토 기준: 2026.11.28. 실시간 접수 여부·개별 자격 확인되지 않음.']
+    lines=['2026.11.28 기준 정책 정보. 종료된 사업은 지난 공고 사례이며, 신청 전 최신 공고 확인 필요.']
     for p in choices:
         status='종료 공고 사례' if p['archived'] else '접수·자격 확인 필요'
         lines.extend(['',f'- [{p["id"]}/{p["rule"]}] {p["name"]} ({status})',
@@ -549,11 +548,12 @@ def _prompt(d):
         "종료 공고는 '지난 공고 사례'라고 명시하고 신청할 수 있다고 설명하지 않는다. "
         "L1/L2 일반 지원정보를 실제 병목의 인과적 해결책인 것처럼 연결하지 않는다. "
         "최종 지원 우선순위는 정하지 않는다.\n"
-        "5) onsite_checks: 현장 확인 3~4개를 JSON 객체 배열로 작성한다. "
+        "5) onsite_checks: 반드시 서로 다른 현장 확인 3개를 JSON 객체 배열로 작성한다. "
         "객체마다 ga, na, da 키를 모두 채우고 문자열 값은 각 1개의 독립된 한국어 문장으로 쓴다. "
         "ga=(가) 실제로 확인할 사실, na=(나) 확인 방법·현장에서 수집할 자료, "
         "da=(다) 그 결과로 구분할 원인이나 정책 검토 판단 기준이다. "
         "한 필드에 다른 필드 내용을 합쳐 쓰거나 (가)(나)(다)를 이어서 쓰지 않는다. "
+        "각 조사 01·02·03은 서로 다른 주제이고 각 객체마다 반드시 ga, na, da 3개 필드가 모두 있어야 한다. "
         "한 번의 조사 절차에 해당하는 확인 내용·방법·판단 기준은 반드시 1개 객체의 ga/na/da로 묶고, "
         "ga만 있는 객체 3개나 문자열 3개로 나누지 마라. "
         "웹 화면과 PDF가 세 필드를 각각 (가) / (나) / (다) 줄로 표시한다. "
@@ -872,12 +872,99 @@ def _onsite_checks_for_display(items):
     return items
 
 
-def _onsite_check_html(items) -> str:
+def _onsite_fallback_checks(d):
+    """Survey *plans*, not invented field findings; tailored to diagnostic evidence.
+
+    Used only if a generated/older report has fewer than 3 complete (가/나/다)
+    survey procedures. The plan asks what to check; it never asserts that
+    rents, footfall or closure reasons have been observed.
+    """
+    kind=str(d.get('diagnosis',{}).get('bottleneck',''))
+    factors=' '.join(str(x) for x in (d.get('top_factors') or []))
+    if kind=='진입 병목':
+        templates={
+            'entry':{'ga':'신규 진입이 적은 이유가 기존 점포의 안정적인 영업 유지 때문인지, 실제 진입 장애 때문인지 확인한다.',
+                     'na':'현장 영업 점포의 지속 여부와 신규 개업 위치, 빈 점포의 상태를 함께 조사한다.',
+                     'da':'안정적으로 유지되는 상권과 신규 창업 여건이 약화된 상권을 구별하는 데 활용한다.'},
+            'vacancy':{'ga':'상가 공실과 임대 조건이 신규 점포 진입을 어렵게 하는지 확인한다.',
+                       'na':'상가 매물의 보증금·임대료·점유 상태와 진입 가능 조건을 현장 중개사 면담으로 대조한다.',
+                       'da':'비용·공간 제약을 확인한 경우에만 관련 창업 준비 지원의 적합성을 검토한다.'},
+            'demand':{'ga':'주변 생활인구·방문 흐름과 외식 업종 구성이 신규 개업에 미치는 영향을 확인한다.',
+                      'na':'시간대별 현장 이용 흐름, 주변 업종 구성, 신규 개업 현황을 비교해 조사한다.',
+                      'da':'수요와 업종 구성의 특성을 살펴 추가 상권 조사나 창업 정보 제공이 필요한지 판단한다.'},
+            'population':{'ga':'인구 변화와 실제 외식 점포 이용 흐름이 같은 방향인지 확인한다.',
+                         'na':'인구 통계의 기준 범위를 확인하고 현장 방문객 흐름과 주요 점포 이용 현황을 조사한다.',
+                         'da':'주민등록 인구 변화만으로 외식 수요를 판단하지 않도록 수요의 차이를 구분한다.'},
+        }
+        keys=['entry','vacancy','demand']
+        if '인구' in factors:
+            keys=['entry','population','vacancy']
+    else:
+        templates={
+            'closures':{'ga':'폐업 점포들의 영업 지속 기간과 구체적인 이탈 사유를 확인한다.',
+                        'na':'폐업 관련 기록을 확인하고 인근 상인·관리 관계자 면담으로 영업 기간과 폐업 사유를 조사한다.',
+                        'da':'개업 초기 이탈이 두드러지는지, 장기 영업 이후 이탈이 두드러지는지 구분한다.'},
+            'rent':{'ga':'상권 내 임대료 변화와 공실 상황이 영업 지속에 영향을 주는지 확인한다.',
+                    'na':'현장 공인중개사 면담과 상가 매물 조사를 통해 임대료 수준·변화 추이·공실 상태를 파악한다.',
+                    'da':'비용 부담으로 인한 이탈 가능성과 다른 요인을 구분하여 지원 방향을 검토한다.'},
+            'competition':{'ga':'개업과 폐업이 특정 외식 업종에 집중되는지 확인한다.',
+                           'na':'업종별 점포 분포와 개·폐업 흐름을 비교하고 관련 상인의 의견을 조사한다.',
+                           'da':'업종 간 경쟁과 그 밖의 영업 유지 문제를 구별하고 필요한 대응을 검토한다.'},
+            'population':{'ga':'인구 증감과 점포 수 변화가 서로 다른 방향으로 나타나는 이유를 확인한다.',
+                         'na':'인구 통계 범위와 현장 점포 이용 흐름을 비교하고 주요 방문·거주 수요를 조사한다.',
+                         'da':'인구 변화만으로 외식 수요를 단정하지 않고 점포 감소의 원인을 추가로 판단한다.'},
+        }
+        keys=['closures','rent','competition']
+        if '인구' in factors:
+            keys=['closures','population','rent']
+        elif '업종' in factors or '다양성' in factors:
+            keys=['closures','competition','rent']
+        elif '점포 규모' in factors:
+            keys=['closures','rent','competition']
+    return [templates[key] for key in keys]
+
+
+def _onsite_checks_for_report(items, d):
+    """Show three independent surveys with all (가)/(나)/(다) in HTML and PDF.
+
+    Keep Gemini's complete survey procedures. If the response is malformed,
+    recover legacy (가)/(나)/(다) groups, then add grounded *questions* only.
+    Never re-label a method as a confirmed fact or invent an observed outcome.
+    """
+    recovered=_onsite_checks_for_display(items)
+    complete=[]
+    for item in recovered or []:
+        _intro, segments=_onsite_check_segments(item)
+        mapping={k:v for k,v in segments if k in ('가','나','다') and v.strip()}
+        if all(k in mapping for k in ('가','나','다')):
+            complete.append({'ga':mapping['가'],'na':mapping['나'],'da':mapping['다']})
+    if len(complete)>=3:
+        return complete[:3]
+    default=_onsite_fallback_checks(d)
+    # Keep distinct, complete model-supplied plans ahead of any fallback.
+    for item in default:
+        if len(complete)>=3:
+            break
+        # Avoid repeating the same theme if a valid Gemini plan already covers it.
+        key_terms=('임대료','공실','폐업','업종','인구','신규 진입')
+        topic=next((k for k in key_terms if k in item['ga']),None)
+        if topic and any(topic in present['ga'] for present in complete):
+            continue
+        complete.append(item)
+    for item in default:
+        if len(complete)>=3:
+            break
+        if item not in complete:
+            complete.append(item)
+    return complete[:3]
+
+
+def _onsite_check_html(items, d) -> str:
     """One distinct, aligned row for each 가/나/다 field, including older AI reports."""
     if not items:
         return '<p class="dfb-ai-muted">제공된 자료로 확인할 내용이 없습니다.</p>'
     chunks=[]
-    for idx,item in enumerate(_onsite_checks_for_display(items),1):
+    for idx,item in enumerate(_onsite_checks_for_report(items,d),1):
         intro,parts=_onsite_check_segments(item)
         if parts:
             inner=(f'<div class="dfb-onsite-intro">{escape(intro,quote=True)}</div>' if intro else '')
@@ -919,7 +1006,7 @@ def _ai_report_html(raw: str, d) -> str:
                  + section('02','진단에 작용한 요인',bullets(obj['factors']))
                  +section('03','먼저 검토할 지원 방향',bullets(obj['support_directions']))
                  +_policy_cards_html(d)
-                 +section('04','현장에서 확인할 사항',_onsite_check_html(obj['onsite_checks']))
+                 +section('04','현장에서 확인할 사항',_onsite_check_html(obj['onsite_checks'],d))
                  +(section('05','현장 결과에 따른 다음 판단',
                     '<div class="dfb-ai-decisions">'+''.join(
                         f'<div class="dfb-ai-decision"><span class="dfb-ai-decision-index">조건 {i}</span><p>{e(x)}</p></div>'
@@ -978,7 +1065,7 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend('- '+x for x in obj['support_directions'])
     parts.extend(['','05 / 지원 방향과 연계된 정책·지원사업 참고 후보',_policy_pdf_text(d)])
     parts.extend(['','06 / 현장 확인 사항'])
-    for i, item in enumerate(_onsite_checks_for_display(obj['onsite_checks']), 1):
+    for i, item in enumerate(_onsite_checks_for_report(obj['onsite_checks'],d), 1):
         intro, check_parts=_onsite_check_segments(item)
         # PDF writer joins adjacent plain-text lines into one paragraph.
         # A blank line separates each survey heading from its details; list
