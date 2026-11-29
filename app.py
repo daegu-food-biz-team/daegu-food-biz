@@ -488,6 +488,84 @@ def _report_metric_cells(d):
     ]
 
 
+def _next_refresh_indicators(d):
+    """Specific indicators to recheck at the next data update.
+
+    Reuse only the current CSV measurements. Values are historical baselines,
+    NOT projected outcomes or policy targets. Same definitions and comparable
+    observation windows are required for a meaningful before/after comparison.
+    This is rendered separately from the Gemini text so the model cannot
+    hallucinate a future figure, and older cached reports receive it too.
+    """
+    status=d['status']
+    kind=d['diagnosis']['bottleneck']
+    result=[]
+
+    def valid(field):
+        value=status.get(field)
+        if value is None:
+            return False
+        try:
+            return not pd.isna(value)
+        except (TypeError, ValueError):
+            return False
+
+    def add(field,title,label,question):
+        if valid(field):
+            result.append((title,label(status[field]) if callable(label) else label,question))
+
+    if kind=='생존 병목':
+        add('closures_3y_per_store','폐업 흐름',
+            lambda v: f"최근 3년 폐업 건수/현재 영업 점포 수: {float(v):.2f}건/점포",
+            '다음 갱신 시 동일한 3년 구간·분모 기준으로 비교해 폐업 부담 지표가 어떻게 바뀌었는지 확인합니다. 이 수치는 개별 점포 생존율이 아닙니다.')
+        add('store_change_3y','점포 수 변화',
+            lambda v: f"최근 3년 점포 증감: {_pct(v,True)}",
+            '다음 갱신 시 같은 지역과 기간 기준으로 점포 수 감소 폭이 완화됐는지 또는 확대됐는지 살펴봅니다.')
+        add('openings_3y_per_store','신규 진입과 이탈의 관계',
+            lambda v: f"최근 3년 개업 건수/현재 영업 점포 수: {float(v):.2f}건/점포",
+            '같은 방식으로 계산한 개업 지표와 폐업 지표를 함께 비교해 신규 유입과 이탈의 상대적 흐름을 확인합니다.')
+    else:
+        add('openings_3y_per_store','신규 진입 흐름',
+            lambda v: f"최근 3년 개업 건수/현재 영업 점포 수: {float(v):.2f}건/점포",
+            '다음 갱신 시 동일한 3년 구간·분모 기준으로 비교해 신규 개업 활동의 변화 여부를 확인합니다.')
+        add('store_change_3y','점포 수 변화',
+            lambda v: f"최근 3년 점포 증감: {_pct(v,True)}",
+            '신규 진입 흐름과 함께 영업 점포 수의 변화 방향을 확인해 기존 점포의 유지와 신규 진입을 구분해서 해석합니다.')
+        add('active_food_stores','영업 중 점포 규모',
+            lambda v: f"2025년 말 영업 중 외식 점포: {int(v):,}곳",
+            '다음 기준 시점의 영업 점포 수를 같은 업종·지역 기준으로 비교합니다. 점포 수만으로 상권 활성화 여부를 단정하지 않습니다.')
+
+    # If population and storefront trends move in opposite directions, surface
+    # that data-specific contradiction explicitly; do not infer commercial demand.
+    if valid('population_change_3y') and valid('store_change_3y'):
+        pop=float(status['population_change_3y'])
+        stores=float(status['store_change_3y'])
+        if (pop>0 and stores<0) or (pop<0 and stores>0):
+            result.append((
+                '인구와 점포 흐름의 차이',
+                f'최근 3년 인구 변화 {_pct(pop,True)} · 점포 증감 {_pct(stores,True)}',
+                '다음 갱신 시 두 지표의 변화 방향이 계속 엇갈리는지 비교합니다. 주민등록 인구 변화가 외식 수요를 직접 의미하는 것은 아닙니다.'
+            ))
+    return result
+
+
+def _next_refresh_html(d):
+    rows=[]
+    for title,baseline,check in _next_refresh_indicators(d):
+        rows.append(
+            '<div class="dfb-ai-refresh-item">'
+            f'<div class="dfb-ai-refresh-name">{escape(title,quote=True)}</div>'
+            f'<div class="dfb-ai-refresh-baseline">현재 기준 · {escape(baseline,quote=True)}</div>'
+            f'<p>{escape(check,quote=True)}</p>'
+            '</div>'
+        )
+    return (
+        '<p class="dfb-ai-refresh-intro">기준 시점은 2025년 말입니다. 다음 자료가 확보되면 '
+        '같은 지역·업종 범위와 지표 산식으로 비교합니다. 아래 항목은 예측치나 정책 성과 목표가 아닙니다.</p>'
+        '<div class="dfb-ai-refresh-list">'+''.join(rows)+'</div>'
+    )
+
+
 def _onsite_check_segments(value: str):
     """Split Gemini's inline (가)/(나)/(다) without rewriting its facts.
 
@@ -560,7 +638,8 @@ def _ai_report_html(raw: str, d) -> str:
                     '<div class="dfb-ai-decisions">'+''.join(
                         f'<div class="dfb-ai-decision"><span class="dfb-ai-decision-index">조건 {i}</span><p>{e(x)}</p></div>'
                         for i,x in enumerate(obj['decision_paths'],1))+'</div>') if obj['decision_paths'] else '')
-                 +section('06' if obj['decision_paths'] else '05','분석의 한계',f'<p>{e(obj["limitations"])}</p>','dfb-ai-limits'))
+                 +section('07' if obj['decision_paths'] else '06','다음 데이터 갱신 시 확인할 지표',_next_refresh_html(d),'dfb-ai-refresh')
+                 +section('08' if obj['decision_paths'] else '07','분석의 한계',f'<p>{e(obj["limitations"])}</p>','dfb-ai-limits'))
     else:
         # Failed structured output should become a readable, verified draft,
         # not a wall of raw JSON; genuine older plain text remains supported.
@@ -593,7 +672,8 @@ def _ai_report_html(raw: str, d) -> str:
                '<p class="dfb-ai-summary-text">기존 생성 보고서를 표시하고 있습니다. '
                '새 구성으로 다시 생성하면 요약·요인·지원 방향이 구분되어 나타납니다.</p>')
         content=(section('01','근거 숫자','<div class="dfb-ai-metrics">'+metrics+'</div>')
-                 +section('02','AI 분석 내용',''.join(parts),'dfb-ai-legacy'))
+                 +section('02','AI 분석 내용',''.join(parts),'dfb-ai-legacy')
+                 +section('03','다음 데이터 갱신 시 확인할 지표',_next_refresh_html(d),'dfb-ai-refresh'))
     return '<article class="dfb-ai-report"><div class="dfb-ai-summary">'+intro+'</div>'+content+'</article>'
 
 
@@ -614,18 +694,27 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend(['','05 / 현장 확인 사항'])
     for i, item in enumerate(obj['onsite_checks'], 1):
         intro, check_parts=_onsite_check_segments(item)
-        parts.append(f'현장 확인 {i:02d}')
+        # PDF writer joins adjacent plain-text lines into one paragraph.
+        # A blank line separates each survey heading from its details; list
+        # markers force 가/나/다 into distinct, indented, aligned PDF rows.
+        parts.append(f'**현장 확인 {i:02d}**')
+        parts.append('')
         if intro:
             parts.append(intro)
+            parts.append('')
         if check_parts:
-            parts.extend(f'  ({mark}) {body}' for mark,body in check_parts)
+            parts.extend(f'- **({mark})** {body}' for mark,body in check_parts)
         else:
             parts.append('- '+str(item))
         parts.append('')
     if obj['decision_paths']:
         parts.extend(['','06 / 현장 결과에 따른 다음 판단'])
         parts.extend(f'- 조건 {i}: {x}' for i,x in enumerate(obj['decision_paths'],1))
-    parts.extend(['','07 / 해석상의 한계' if obj['decision_paths'] else '06 / 해석상의 한계',obj['limitations']])
+    parts.extend(['','07 / 다음 데이터 갱신 시 확인할 지표' if obj['decision_paths'] else '06 / 다음 데이터 갱신 시 확인할 지표'])
+    parts.append('2025년 말 기준의 과거 지표이며, 동일한 자료 기준으로 갱신 시 비교할 항목입니다. 예측이나 정책 성과 목표가 아닙니다.')
+    parts.extend(f'- {title} | 현재 기준: {baseline} | 다음 확인: {check}'
+                 for title,baseline,check in _next_refresh_indicators(d))
+    parts.extend(['','08 / 해석상의 한계' if obj['decision_paths'] else '07 / 해석상의 한계',obj['limitations']])
     return '\n'.join(parts)
 
 @st.cache_data(ttl=6*60*60, max_entries=300, show_spinner=False)
@@ -929,6 +1018,13 @@ def show_report_page(unit: str):
       background:#f1ebe4;color:#92501d!important;font-size:11px!important;font-weight:800!important;white-space:nowrap}
     .dfb-ai-decision p{margin:0!important;font-size:14px!important;line-height:1.7!important;color:#384251!important;
       word-break:keep-all;overflow-wrap:break-word}
+    .dfb-ai-refresh{background:#fffdfa}
+    .dfb-ai-refresh-intro{font-size:12px!important;line-height:1.7!important;color:#67717c!important;margin-bottom:13px!important}
+    .dfb-ai-refresh-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .dfb-ai-refresh-item{border:1px solid #e8e4df;border-radius:9px;background:#fff;padding:14px 16px;min-width:0}
+    .dfb-ai-refresh-name{font-size:14px!important;font-weight:850!important;color:#202630!important;margin-bottom:7px}
+    .dfb-ai-refresh-baseline{font-size:12px!important;font-weight:750!important;line-height:1.55!important;color:#a45626!important;margin-bottom:7px;word-break:keep-all}
+    .dfb-ai-refresh-item p{margin:0!important;font-size:13px!important;line-height:1.7!important;color:#475261!important;word-break:keep-all}
     .dfb-ai-limits{background:#f8f9fa}
     .dfb-ai-limits .dfb-ai-sec-head>span{color:#7a8795!important}
     .dfb-ai-muted{color:#858c94!important}
@@ -942,6 +1038,7 @@ def show_report_page(unit: str):
       .dfb-ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
       .dfb-ai-metric-value{font-size:18px!important}
       .dfb-ai-side-grid{grid-template-columns:1fr}
+      .dfb-ai-refresh-list{grid-template-columns:1fr}
       .dfb-onsite-list{grid-template-columns:1fr}
       .dfb-onsite-item{padding:12px}
       .dfb-ai-side-grid>.dfb-ai-section+.dfb-ai-section{border-left:0;border-top:1px solid #e8ebef}
