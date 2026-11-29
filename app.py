@@ -834,10 +834,9 @@ def _ai_report_html(raw: str, d) -> str:
                + (f'<p class="dfb-ai-summary-sub">{e(obj["interpretation"])}</p>' if obj['interpretation'] else ''))
         content=(section('01','근거 숫자','<div class="dfb-ai-metrics">'+metrics+'</div>')
                  + section('02','진단에 작용한 요인',bullets(obj['factors']))
-                 + '<div class="dfb-ai-side-grid">'
-                 +section('03','먼저 검토할 지원 방향',bullets(obj['support_directions']),'dfb-ai-side')
-                 +section('04','현장에서 확인할 사항',_onsite_check_html(obj['onsite_checks']),'dfb-ai-side')
-                 +'</div>'
+                 +section('03','먼저 검토할 지원 방향',bullets(obj['support_directions']))
+                 +_policy_cards_html(d)
+                 +section('04','현장에서 확인할 사항',_onsite_check_html(obj['onsite_checks']))
                  +(section('05','현장 결과에 따른 다음 판단',
                     '<div class="dfb-ai-decisions">'+''.join(
                         f'<div class="dfb-ai-decision"><span class="dfb-ai-decision-index">조건 {i}</span><p>{e(x)}</p></div>'
@@ -875,8 +874,9 @@ def _ai_report_html(raw: str, d) -> str:
                '새 구성으로 다시 생성하면 요약·요인·지원 방향이 구분되어 나타납니다.</p>')
         content=(section('01','근거 숫자','<div class="dfb-ai-metrics">'+metrics+'</div>')
                  +section('02','AI 분석 내용',''.join(parts),'dfb-ai-legacy')
+                 +_policy_cards_html(d)
                  +section('03','다음 데이터 갱신 시 확인할 지표',_next_refresh_html(d),'dfb-ai-refresh'))
-    return '<article class="dfb-ai-report"><div class="dfb-ai-summary">'+intro+'</div>'+content+_policy_cards_html(d)+'</article>'
+    return '<article class="dfb-ai-report"><div class="dfb-ai-summary">'+intro+'</div>'+content+'</article>'
 
 
 def _ai_report_pdf_text(raw: str, d) -> str:
@@ -893,7 +893,8 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend('- '+x for x in obj['factors'])
     parts.extend(['','04 / 먼저 검토할 지원 방향'])
     parts.extend('- '+x for x in obj['support_directions'])
-    parts.extend(['','05 / 현장 확인 사항'])
+    parts.extend(['','05 / 지원 방향과 연계된 정책·지원사업 참고 후보',_policy_pdf_text(d)])
+    parts.extend(['','06 / 현장 확인 사항'])
     for i, item in enumerate(obj['onsite_checks'], 1):
         intro, check_parts=_onsite_check_segments(item)
         # PDF writer joins adjacent plain-text lines into one paragraph.
@@ -910,14 +911,13 @@ def _ai_report_pdf_text(raw: str, d) -> str:
             parts.append('- '+str(item))
         parts.append('')
     if obj['decision_paths']:
-        parts.extend(['','06 / 현장 결과에 따른 다음 판단'])
+        parts.extend(['','07 / 현장 결과에 따른 다음 판단'])
         parts.extend(f'- 조건 {i}: {x}' for i,x in enumerate(obj['decision_paths'],1))
-    parts.extend(['','07 / 다음 데이터 갱신 시 확인할 지표' if obj['decision_paths'] else '06 / 다음 데이터 갱신 시 확인할 지표'])
+    parts.extend(['','08 / 다음 데이터 갱신 시 확인할 지표' if obj['decision_paths'] else '07 / 다음 데이터 갱신 시 확인할 지표'])
     parts.append('2025년 말 기준의 과거 지표이며, 동일한 자료 기준으로 갱신 시 비교할 항목입니다. 예측이나 정책 성과 목표가 아닙니다.')
     parts.extend(f'- {title} | 현재 기준: {baseline} | 다음 확인: {check}'
                  for title,baseline,check in _next_refresh_indicators(d))
-    parts.extend(['','08 / 해석상의 한계' if obj['decision_paths'] else '07 / 해석상의 한계',obj['limitations']])
-    parts.extend(['','09 / 정책·지원사업 참고 후보',_policy_pdf_text(d)])
+    parts.extend(['','09 / 해석상의 한계' if obj['decision_paths'] else '08 / 해석상의 한계',obj['limitations']])
     return '\n'.join(parts)
 
 @st.cache_data(ttl=6*60*60, max_entries=300, show_spinner=False)
