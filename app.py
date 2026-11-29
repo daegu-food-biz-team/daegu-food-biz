@@ -554,6 +554,8 @@ def _prompt(d):
         "ga=(가) 실제로 확인할 사실, na=(나) 확인 방법·현장에서 수집할 자료, "
         "da=(다) 그 결과로 구분할 원인이나 정책 검토 판단 기준이다. "
         "한 필드에 다른 필드 내용을 합쳐 쓰거나 (가)(나)(다)를 이어서 쓰지 않는다. "
+        "한 번의 조사 절차에 해당하는 확인 내용·방법·판단 기준은 반드시 1개 객체의 ga/na/da로 묶고, "
+        "ga만 있는 객체 3개나 문자열 3개로 나누지 마라. "
         "웹 화면과 PDF가 세 필드를 각각 (가) / (나) / (다) 줄로 표시한다. "
         " 진입 병목이라면 *안정적 기존 점포 때문에 신규 진입이 낮은 경우*와 *수요 저하/진입 장애로 신규 진입이 낮은 경우*를 "
         "현장 조사로 구분하는 과정을 반드시 포함한다. 생존 병목은 개업 후 초기 이탈 여부, "
@@ -829,12 +831,53 @@ def _onsite_check_segments(value):
     return intro,segments
 
 
+def _onsite_checks_for_display(items):
+    """Recover one 가/나/다 survey accidentally emitted as three entries.
+
+    Only combine an unmistakable fact -> method -> decision sequence. Never
+    invent a missing survey step or relabel three unrelated checks.
+    The *same* grouped rows are used by HTML and PDF for consistency.
+    """
+    if not isinstance(items, (list, tuple)):
+        return items or []
+    if len(items) != 3:
+        return items
+    sentences=[]
+    for item in items:
+        _intro, segments = _onsite_check_segments(item)
+        if isinstance(item, dict):
+            if len(segments) != 1 or segments[0][0] != '가':
+                return items
+            value=segments[0][1]
+        elif isinstance(item, str):
+            if len(segments) == 1 and segments[0][0] == '가':
+                value=segments[0][1]
+            elif not segments:
+                value=item.strip()
+            else:
+                return items
+        else:
+            return items
+        # Do not infer a three-part structure from headings or empty entries.
+        value=re.sub(r'^\s*현장\s*(?:확인|조사)\s*\d+\s*[:.\-]?\s*', '', value).strip()
+        if not value or len(value) < 8:
+            return items
+        sentences.append(value)
+    # Require clear evidence of the method and decision functions; otherwise
+    # preserve each independent check rather than changing its meaning.
+    method_pattern=r'현장\s*방문|면담|인터뷰|조사|관찰|자료\s*(?:수집|확보|대조)|시세\s*확인|실사|상인\s*면접|설문'
+    decision_pattern=r'구분|판단|판별|검토하는\s*데|평가|결정|판정|진단하는\s*데|검증|분석하는\s*데'
+    if re.search(method_pattern, sentences[1]) and re.search(decision_pattern, sentences[2]):
+        return [{'ga':sentences[0], 'na':sentences[1], 'da':sentences[2]}]
+    return items
+
+
 def _onsite_check_html(items) -> str:
     """One distinct, aligned row for each 가/나/다 field, including older AI reports."""
     if not items:
         return '<p class="dfb-ai-muted">제공된 자료로 확인할 내용이 없습니다.</p>'
     chunks=[]
-    for idx,item in enumerate(items,1):
+    for idx,item in enumerate(_onsite_checks_for_display(items),1):
         intro,parts=_onsite_check_segments(item)
         if parts:
             inner=(f'<div class="dfb-onsite-intro">{escape(intro,quote=True)}</div>' if intro else '')
@@ -844,8 +887,8 @@ def _onsite_check_html(items) -> str:
                         f'<span class="dfb-onsite-text">{escape(body,quote=True)}</span>'
                         '</div>')
         else:
-            inner=(f'<div class="dfb-onsite-line"><span class="dfb-onsite-mark">(가)</span>'
-                   f'<span class="dfb-onsite-text">{escape(str(item),quote=True)}</span></div>')
+            # Unstructured legacy text is a note, not a verified (가) field.
+            inner=(f'<div class="dfb-onsite-intro">{escape(str(item),quote=True)}</div>')
         chunks.append(f'<div class="dfb-onsite-item">'
                       f'<div class="dfb-onsite-index">현장 확인 {idx:02d}</div>{inner}</div>')
     return '<div class="dfb-onsite-list">'+''.join(chunks)+'</div>'
@@ -935,7 +978,7 @@ def _ai_report_pdf_text(raw: str, d) -> str:
     parts.extend('- '+x for x in obj['support_directions'])
     parts.extend(['','05 / 지원 방향과 연계된 정책·지원사업 참고 후보',_policy_pdf_text(d)])
     parts.extend(['','06 / 현장 확인 사항'])
-    for i, item in enumerate(obj['onsite_checks'], 1):
+    for i, item in enumerate(_onsite_checks_for_display(obj['onsite_checks']), 1):
         intro, check_parts=_onsite_check_segments(item)
         # PDF writer joins adjacent plain-text lines into one paragraph.
         # A blank line separates each survey heading from its details; list
@@ -948,7 +991,8 @@ def _ai_report_pdf_text(raw: str, d) -> str:
         if check_parts:
             parts.extend(f'- **({mark})** {body}' for mark,body in check_parts)
         else:
-            parts.append('- **(가)** '+str(item))
+            # Avoid asserting a (가) label when the AI gave no such structure.
+            parts.append(str(item))
         parts.append('')
     if obj['decision_paths']:
         parts.extend(['','07 / 현장 결과에 따른 다음 판단'])
